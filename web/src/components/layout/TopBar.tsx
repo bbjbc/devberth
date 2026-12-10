@@ -5,10 +5,12 @@ import { FoldersPopover } from "@/components/folders/FoldersPopover";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useActions } from "@/hooks/actions";
+import type { Theme } from "@/hooks/useTheme";
 import { useT } from "@/i18n";
 import type { State } from "@/types";
 import { Logo } from "./Logo";
 import { SearchBox } from "./SearchBox";
+import { ThemeToggle } from "./ThemeToggle";
 
 export type Tab = "apps" | "ports";
 
@@ -19,9 +21,20 @@ interface Props {
   query: string;
   onQuery: (q: string) => void;
   onLang: () => void;
+  theme: Theme;
+  onTheme: (t: Theme) => void;
 }
 
-export function TopBar({ state, tab, onTab, query, onQuery, onLang }: Props) {
+export function TopBar({
+  state,
+  tab,
+  onTab,
+  query,
+  onQuery,
+  onLang,
+  theme,
+  onTheme,
+}: Props) {
   const t = useT();
   const actions = useActions();
   const running = state?.units.filter((u) => u.alive).length ?? 0;
@@ -74,6 +87,8 @@ export function TopBar({ state, tab, onTab, query, onQuery, onLang }: Props) {
           </IconTip>
 
           <FoldersPopover state={state} />
+
+          <ThemeToggle theme={theme} onChange={onTheme} />
 
           <IconTip label={t.language}>
             <Button

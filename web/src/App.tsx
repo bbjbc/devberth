@@ -9,6 +9,7 @@ import { TooltipProvider } from "./components/ui/tooltip";
 import { ActionsProvider } from "./hooks/actions";
 import { useDevberthState } from "./hooks/useDevberthState";
 import { usePersistentState } from "./hooks/usePersistentState";
+import { useTheme } from "./hooks/useTheme";
 import { dicts, I18n, type Lang } from "./i18n";
 
 const defaultLang = (): Lang =>
@@ -22,6 +23,7 @@ export function App() {
   const [tab, setTab] = usePersistentState<Tab>("devberth.tab", "apps");
   const [query, setQuery] = useState("");
   const [logId, setLogId] = useState<string | null>(null);
+  const [theme, setTheme] = useTheme();
   const { state, refresh } = useDevberthState();
 
   const logUnit = state?.units.find((u) => u.id === logId) ?? null;
@@ -38,6 +40,8 @@ export function App() {
               query={query}
               onQuery={setQuery}
               onLang={() => setLang(lang === "ko" ? "en" : "ko")}
+              theme={theme}
+              onTheme={setTheme}
             />
             <main
               className="mx-auto max-w-6xl px-4 py-6"
@@ -58,7 +62,7 @@ export function App() {
                 onClose={() => setLogId(null)}
               />
             )}
-            <Toaster position="bottom-right" />
+            <Toaster position="bottom-right" theme={theme} />
           </div>
         </ActionsProvider>
       </TooltipProvider>
