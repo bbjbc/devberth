@@ -39,6 +39,7 @@ type Server struct {
 	token        string
 	requireToken bool
 	version      string
+	static       http.Handler
 }
 
 // New prepares a server. The token is created on first use and stored with 0600 permissions.
@@ -52,6 +53,7 @@ func New(eng *engine.Engine, version string) (*Server, error) {
 		token:        tok,
 		requireToken: !isLoopbackHost(eng.Settings().Host),
 		version:      version,
+		static:       http.FileServerFS(web.FS()),
 	}, nil
 }
 
@@ -96,6 +98,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/logs", s.handleLogs)
 	mux.HandleFunc("POST /api/roots", s.handleRoots)
 	mux.HandleFunc("GET /{$}", s.handleIndex)
+	mux.HandleFunc("GET /assets/", s.handleIndex)
+	mux.HandleFunc("GET /favicon.svg", s.handleIndex)
 	return s.guard(mux)
 }
 
@@ -139,11 +143,29 @@ func (s *Server) validToken(r *http.Request) bool {
 	return subtle.ConstantTimeCompare([]byte(strings.TrimSpace(got)), []byte(s.token)) == 1
 }
 
-func (s *Server) handleIndex(w http.ResponseWriter, _ *http.Request) {
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'")
-	_, _ = w.Write(web.Index)
+const csp = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'"
+
+// notBuilt is shown when the binary was built without the React screen (no pnpm build).
+const notBuilt = `<!doctype html><meta charset="utf-8"><title>devberth</title>
+<body style="font:14px system-ui;max-width:560px;margin:64px auto;padding:0 16px;line-height:1.5">
+<h2>The web screen was not built</h2>
+<p>This devberth binary was built without its screen. The CLI works as usual
+(<code>devberth ls</code>, <code>devberth up</code>).</p>
+<p>To build the screen: <code>pnpm --dir web install && pnpm --dir web build</code>, then <code>go build ./cmd/devberth</code>.</p>`
+
+func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Security-Policy", csp)
+	if !web.Built() {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_, _ = w.Write([]byte(notBuilt))
+		return
+	}
+	if r.URL.Path == "/" {
+		w.Header().Set("Cache-Control", "no-store")
+	} else if strings.HasPrefix(r.URL.Path, "/assets/") {
+		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable") // file names carry a content hash
+	}
+	s.static.ServeHTTP(w, r)
 }
 
 type appView struct {
