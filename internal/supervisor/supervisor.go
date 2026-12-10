@@ -20,9 +20,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 	"time"
@@ -128,7 +130,7 @@ func Start(s Spec) (*Unit, error) {
 		return nil, err
 	}
 
-	exe, err := os.Executable()
+	exe, err := helperExe()
 	if err != nil {
 		return nil, err
 	}
@@ -151,6 +153,65 @@ func Start(s Spec) (*Unit, error) {
 		time.Sleep(50 * time.Millisecond)
 	}
 	return Get(s.ID)
+}
+
+// helperExe returns a copy of the devberth binary for helpers to run from.
+// On Windows a running program cannot be overwritten, so helpers that run for days would
+// otherwise block rebuilding or updating devberth. The copy is keyed by size and time, so a
+// new devberth gets a new copy; older copies are removed once no helper uses them.
+func helperExe() (string, error) {
+	exe, err := os.Executable()
+	if err != nil {
+		return "", err
+	}
+	if runtime.GOOS != "windows" {
+		return exe, nil // Unix can replace a running binary in place
+	}
+	st, err := os.Stat(exe)
+	if err != nil {
+		return "", err
+	}
+	dir := filepath.Join(paths.StateDir(), "bin")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return "", err
+	}
+	name := fmt.Sprintf("devberth-helper-%x-%x.exe", st.Size(), st.ModTime().UnixNano())
+	dst := filepath.Join(dir, name)
+	if _, err := os.Stat(dst); err != nil {
+		if err := copyFile(exe, dst); err != nil {
+			return exe, nil // fall back to the original binary
+		}
+	}
+	if old, _ := filepath.Glob(filepath.Join(dir, "devberth-helper-*.exe")); len(old) > 1 {
+		for _, o := range old {
+			if o != dst {
+				_ = os.Remove(o) // fails while a helper still runs from it; fine
+			}
+		}
+	}
+	return dst, nil
+}
+
+func copyFile(src, dst string) error {
+	in, err := os.Open(src)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	tmp := dst + ".tmp"
+	out, err := os.Create(tmp)
+	if err != nil {
+		return err
+	}
+	if _, err := io.Copy(out, in); err != nil {
+		out.Close()
+		os.Remove(tmp)
+		return err
+	}
+	if err := out.Close(); err != nil {
+		return err
+	}
+	return os.Rename(tmp, dst)
 }
 
 func spawnHelper(exe, spec, dir string) (int, error) {
