@@ -52,7 +52,7 @@ func RunHelper(specFile string) int {
 		fmt.Fprintf(logw, "[devberth] warning: could not group processes: %v\n", err)
 	}
 
-	env := mergeEnv(os.Environ(), s.Env)
+	env := mergeEnv(withoutAgentEnv(os.Environ()), s.Env)
 	fmt.Fprintf(logw, "\n[devberth] %s  %s:%d  (%s)\n", time.Now().Format(time.RFC3339), s.App, s.Port, s.Worktree)
 	fmt.Fprintf(logw, "[devberth] dir  %s\n", s.Dir)
 
@@ -117,6 +117,29 @@ func missing(dir, stopAt, name string) bool {
 		}
 		p = parent
 	}
+}
+
+// agentEnv marks variables an AI coding agent sets for its own session. Dev servers outlive
+// that session and are meant for people, so they must not inherit them: some tools change
+// behaviour when they see them (Next.js stops to address the agent), and some are session tokens.
+var agentEnv = []string{"AI_AGENT", "CLAUDECODE", "CLAUDE_CODE_", "CLAUDE_AGENT_SDK_", "CLAUDE_PID", "CLAUDE_EFFORT", "CODEX_", "CURSOR_AGENT", "GEMINI_CLI"}
+
+func withoutAgentEnv(env []string) []string {
+	out := env[:0:0]
+	for _, kv := range env {
+		k, _, _ := strings.Cut(kv, "=")
+		drop := false
+		for _, p := range agentEnv {
+			if strings.HasPrefix(strings.ToUpper(k), p) {
+				drop = true
+				break
+			}
+		}
+		if !drop {
+			out = append(out, kv)
+		}
+	}
+	return out
 }
 
 // mergeEnv overrides base with extra, matching keys case-insensitively on Windows.
