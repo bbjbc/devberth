@@ -92,7 +92,7 @@ export function Folders({ state, large }: { state: State; large?: boolean }) {
             value={path}
             onChange={(e) => setPath(e.target.value)}
             placeholder={t.addFolder}
-            className="h-8 font-mono text-xs"
+            className="h-8 font-mono text-xs placeholder:font-sans"
             spellCheck={false}
             autoFocus={!state.canPick}
           />
