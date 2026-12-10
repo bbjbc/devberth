@@ -1,0 +1,155 @@
+package discover
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/bbjbc/devberth/internal/config"
+	"github.com/bbjbc/devberth/internal/recipes"
+)
+
+func write(t *testing.T, path, content string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// fakeRepo lays out a git repository by hand (no git binary needed):
+// a main worktree and one linked worktree on branch feature-login.
+func fakeRepo(t *testing.T, root string) (mainRoot, wtRoot string) {
+	mainRoot = filepath.Join(root, "shop")
+	wtRoot = filepath.Join(root, "shop-feature-login")
+	write(t, filepath.Join(mainRoot, ".git", "HEAD"), "ref: refs/heads/main\n")
+	wtGit := filepath.Join(mainRoot, ".git", "worktrees", "shop-feature-login")
+	write(t, filepath.Join(wtGit, "HEAD"), "ref: refs/heads/feature-login\n")
+	write(t, filepath.Join(wtGit, "commondir"), "../..\n")
+	write(t, filepath.Join(wtGit, "gitdir"), filepath.ToSlash(filepath.Join(wtRoot, ".git"))+"\n")
+	write(t, filepath.Join(wtRoot, ".git"), "gitdir: "+filepath.ToSlash(wtGit)+"\n")
+
+	for _, r := range []string{mainRoot, wtRoot} {
+		write(t, filepath.Join(r, "package.json"), `{"name":"shop","scripts":{"dev":"turbo run dev"}}`)
+		write(t, filepath.Join(r, "pnpm-lock.yaml"), "")
+		write(t, filepath.Join(r, "apps", "shop-web", "package.json"),
+			`{"name":"@shop/shop-web","scripts":{"dev":"vite","storybook":"storybook dev -p 6006","build":"vite build"}}`)
+		write(t, filepath.Join(r, "apps", "shop-web", ".env.development"), "VITE_API_BASE_URL=http://localhost:8000/api/v1\n")
+		write(t, filepath.Join(r, "apps", "shop-api", "app", "main.py"), "from fastapi import FastAPI\napp = FastAPI()\n")
+		write(t, filepath.Join(r, "apps", "shop-api", "app", "deps.py"), "import os\nif os.getenv('AUTH_DISABLED'): pass\n")
+		write(t, filepath.Join(r, "apps", "shop-api", "Dockerfile"), "FROM python:3.11-slim\n")
+		write(t, filepath.Join(r, "packages", "ui", "package.json"), `{"name":"@shop/ui","scripts":{"dev":"tsup --watch"}}`)
+	}
+	return mainRoot, wtRoot
+}
+
+func scan(t *testing.T, roots ...string) *Result {
+	t.Helper()
+	set, err := recipes.Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return Scan(set, &config.Settings{Roots: roots, Depth: 4})
+}
+
+func TestScanGroupsWorktreesAndDetects(t *testing.T) {
+	root := t.TempDir()
+	mainRoot, _ := fakeRepo(t, root)
+	write(t, filepath.Join(root, "blog", "package.json"), `{"name":"blog","scripts":{"dev":"next dev"}}`)
+	write(t, filepath.Join(root, "blog", "package-lock.json"), "{}")
+
+	res := scan(t, root)
+	names := map[string]*App{}
+	for _, a := range res.Apps {
+		names[a.Name] = a
+	}
+	for _, want := range []string{"shop-web", "shop-web-storybook", "shop-api", "blog"} {
+		if names[want] == nil {
+			t.Fatalf("missing app %q; got %v", want, keys(names))
+		}
+	}
+	if len(res.Apps) != 4 {
+		t.Fatalf("want 4 apps (turbo root and tsup library excluded), got %v", keys(names))
+	}
+
+	web := names["shop-web"]
+	if len(web.Worktrees) != 2 || !web.Worktrees[0].Main || web.Worktrees[1].Name != "feature-login" {
+		t.Fatalf("worktrees: %+v", web.Worktrees)
+	}
+	if web.Cmd != "pnpm run dev --port {port} --host {bind} --strictPort" {
+		t.Fatalf("vite cmd: %q", web.Cmd)
+	}
+	if web.Link == nil || web.Link.Env != "VITE_API_BASE_URL" || web.Link.Tmpl != "http://{host}:{port}/api/v1" {
+		t.Fatalf("link: %+v", web.Link)
+	}
+	if web.RepoRoot != mainRoot {
+		t.Fatalf("repo root %q", web.RepoRoot)
+	}
+
+	api := names["shop-api"]
+	if api.Cmd != "uv run --python 3.11 python -m uvicorn app.main:app --host {bind} --port {port} --reload" {
+		t.Fatalf("fastapi cmd: %q", api.Cmd)
+	}
+	if api.Toggles["no-auth"]["AUTH_DISABLED"] != "true" {
+		t.Fatalf("toggles: %+v", api.Toggles)
+	}
+
+	if names["blog"].Cmd != "npm run dev -- --port {port} --hostname {bind}" {
+		t.Fatalf("next cmd: %q", names["blog"].Cmd)
+	}
+}
+
+func TestRepoFileOverrides(t *testing.T) {
+	root := t.TempDir()
+	mainRoot, _ := fakeRepo(t, root)
+	write(t, filepath.Join(mainRoot, config.RepoFileName), `{
+  // team settings
+  "apps": {
+    "api": { "dir": "apps/shop-api", "ports": [8026, 8035], "env": { "CORS_ORIGINS": "{origins:web}" } },
+    "worker": { "dir": "packages/ui", "cmd": "node worker.js --port {port}", "ports": [9000] },
+    "shop-web-storybook": { "disabled": true },
+  },
+  "groups": { "shop": ["api", "shop-web"] },
+}`)
+	res := scan(t, root)
+	api := res.Find("api")
+	if api == nil || api.Ports != [2]int{8026, 8035} || api.Env["CORS_ORIGINS"] != "{origins:web}" || api.Source != "repo" {
+		t.Fatalf("api override: %+v", api)
+	}
+	if res.Find("shop-api") != nil {
+		t.Fatal("renamed app still present under its old name")
+	}
+	w := res.Find("worker")
+	if w == nil || len(w.Worktrees) != 2 || w.Ports != [2]int{9000, 9000} {
+		t.Fatalf("custom app: %+v", w)
+	}
+	if res.Find("shop-web-storybook") != nil {
+		t.Fatal("disabled app still listed")
+	}
+	if len(res.Groups["shop"]) != 2 {
+		t.Fatalf("groups: %+v", res.Groups)
+	}
+}
+
+func TestWorktreeOutsideRootsIsIgnored(t *testing.T) {
+	root := t.TempDir()
+	_, wtRoot := fakeRepo(t, root)
+	res := scan(t, filepath.Join(root, "shop"))
+	for _, a := range res.Apps {
+		for _, w := range a.Worktrees {
+			if w.Root == wtRoot {
+				t.Fatalf("worktree outside the roots was picked up: %+v", w)
+			}
+		}
+	}
+}
+
+func keys(m map[string]*App) []string {
+	var out []string
+	for k := range m {
+		out = append(out, k)
+	}
+	return out
+}
