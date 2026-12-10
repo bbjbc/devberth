@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { load, save } from "../storage";
+import { load, save } from "@/storage";
 
 /** What the user last picked for an app, remembered per browser. */
 export interface Pref {
