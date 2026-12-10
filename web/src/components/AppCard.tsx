@@ -106,7 +106,7 @@ export function AppCard({ roots, app, units, apiUnits, bind, pref, setPref, acti
   const hasOptions = app.worktrees.length > 1 || toggles.length > 0 || showLink;
 
   return (
-    <Card className="group/card gap-0 overflow-hidden py-0 transition-shadow hover:shadow-md">
+    <Card className="gap-0 overflow-hidden py-0">
       {/* Title */}
       <div className="flex items-start gap-3 px-4 pt-4 pb-3">
         <div className="min-w-0 flex-1">
@@ -249,7 +249,7 @@ export function AppCard({ roots, app, units, apiUnits, bind, pref, setPref, acti
         <Button
           size="sm"
           variant="outline"
-          className="ml-auto min-w-20 group-hover/card:border-primary group-hover/card:bg-primary group-hover/card:text-primary-foreground dark:group-hover/card:bg-primary dark:group-hover/card:text-primary-foreground"
+          className="ml-auto min-w-20 hover:border-primary hover:bg-primary hover:text-primary-foreground dark:hover:bg-primary dark:hover:text-primary-foreground"
           disabled={!port || busy}
           onClick={start}
         >

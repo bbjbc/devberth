@@ -90,6 +90,17 @@
   body {
     @apply bg-background text-foreground antialiased;
   }
+  /* Tailwind v4 resets buttons to the default cursor; anything clickable gets the hand. */
+  button:not(:disabled),
+  [role="button"]:not(:disabled),
+  [role="tab"],
+  [role="radio"],
+  [role="option"],
+  [role="menuitem"],
+  label:has(input),
+  a[href] {
+    cursor: pointer;
+  }
 }
 
 @keyframes pulse-dot {
