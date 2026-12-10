@@ -1,6 +1,12 @@
-# devberth
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="web/public/brand/devberth-wordmark-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="web/public/brand/devberth-wordmark-light.png">
+    <img alt="devberth" src="web/public/brand/devberth-wordmark-light.png" width="360">
+  </picture>
+</p>
 
-Find the dev servers in your repos and start them on a free port with one click.
+<p align="center">Find the dev servers in your repos and start them on a free port with one click.</p>
 
 Status: early development.
 

@@ -1,1 +1,22 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><rect width="16" height="16" rx="4" fill="#10a36b"/><path d="M4.5 11.5V6.2c0-.4.4-.6.7-.4L8 7.8l2.8-2c.3-.2.7 0 .7.4v5.3" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-11 0 251 251">
+  <title>devberth</title>
+  <!-- The "b" is a pier with a berth; the green capsule is the docked server. -->
+  <style>
+    .ink { fill: #111614 }
+    .led { fill: #078660 }
+    @media (prefers-color-scheme: dark) {
+      .ink { fill: #F2F2EE }
+      .led { fill: #34D399 }
+    }
+  </style>
+  <defs>
+    <mask id="berth" maskUnits="userSpaceOnUse" x="0" y="0" width="229" height="251">
+      <rect width="229" height="251" fill="#fff"/>
+      <rect x="51" y="122" width="129" height="80" rx="40" fill="#000"/>
+      <rect x="170" y="153" width="53" height="18" fill="#000"/>
+    </mask>
+  </defs>
+  <path class="ink" mask="url(#berth)"
+        d="M0 0H32a18 18 0 0 1 18 18V93A120 120 0 0 1 120 70H139a90 90 0 0 1 0 180H91A91 91 0 0 1 0 159Z"/>
+  <rect class="led" x="94" y="148" width="69" height="26" rx="13"/>
+</svg>

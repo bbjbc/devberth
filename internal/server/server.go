@@ -102,6 +102,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /{$}", s.handleIndex)
 	mux.HandleFunc("GET /assets/", s.handleIndex)
 	mux.HandleFunc("GET /favicon.svg", s.handleIndex)
+	mux.HandleFunc("GET /brand/", s.handleIndex)
 	return s.guard(mux)
 }
 
