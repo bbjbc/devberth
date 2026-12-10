@@ -1,9 +1,6 @@
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="web/public/brand/devberth-wordmark-dark.png">
-    <source media="(prefers-color-scheme: light)" srcset="web/public/brand/devberth-wordmark-light.png">
-    <img alt="devberth" src="web/public/brand/devberth-wordmark-light.png" width="360">
-  </picture>
+  <img alt="devberth" src="web/public/brand/devberth-wordmark-light.png#gh-light-mode-only" width="360">
+  <img alt="devberth" src="web/public/brand/devberth-wordmark-dark.png#gh-dark-mode-only" width="360">
 </p>
 
 <p align="center">
@@ -13,7 +10,7 @@
 <p align="center">
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue.svg"></a>
   <img alt="Go 1.27+" src="https://img.shields.io/badge/go-1.27%2B-00ADD8.svg">
-  <img alt="Linux · macOS · Windows" src="https://img.shields.io/badge/platform-linux%20%7C%20macos%20%7C%20windows-lightgrey.svg">
+  <img alt="Linux · Windows" src="https://img.shields.io/badge/platform-linux%20%7C%20windows-lightgrey.svg">
   <img alt="Status: early development" src="https://img.shields.io/badge/status-early%20development-orange.svg">
 </p>
 
@@ -65,9 +62,20 @@ It is one binary with a small web screen and a CLI, for your laptop or a server 
 
 > There are no prebuilt releases yet. Build from source first — see [Building from source](#building-from-source).
 
+Tell devberth where your repositories live, then open the web screen at http://127.0.0.1:5190.
+
+Linux:
+
 ```bash
-devberth roots add ~/dev    # tell devberth where your repositories live
-devberth                    # open the web screen at http://127.0.0.1:5190
+devberth roots add ~/dev
+devberth
+```
+
+Windows (PowerShell):
+
+```powershell
+devberth roots add C:\dev
+devberth
 ```
 
 On the screen, every app is a card. Choose a port (or keep the suggested one) and press **Start**.
@@ -230,6 +238,7 @@ make test                    # Go tests, TypeScript check and Biome lint
 ## Roadmap
 
 - [x] Detection recipes, worktrees, start/stop, logs, port map, web screen (English/Korean)
+- [ ] Verify on macOS (the code supports it, but it has not been tested yet)
 - [ ] Prebuilt binaries (GoReleaser), Homebrew, winget, Scoop
 - [ ] `devberth service install` — start at login (systemd, launchd, Task Scheduler)
 - [ ] Import servers you started by hand

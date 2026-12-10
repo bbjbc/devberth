@@ -1,9 +1,6 @@
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="web/public/brand/devberth-wordmark-dark.png">
-    <source media="(prefers-color-scheme: light)" srcset="web/public/brand/devberth-wordmark-light.png">
-    <img alt="devberth" src="web/public/brand/devberth-wordmark-light.png" width="360">
-  </picture>
+  <img alt="devberth" src="web/public/brand/devberth-wordmark-light.png#gh-light-mode-only" width="360">
+  <img alt="devberth" src="web/public/brand/devberth-wordmark-dark.png#gh-dark-mode-only" width="360">
 </p>
 
 <p align="center">
@@ -13,7 +10,7 @@
 <p align="center">
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue.svg"></a>
   <img alt="Go 1.27+" src="https://img.shields.io/badge/go-1.27%2B-00ADD8.svg">
-  <img alt="Linux · macOS · Windows" src="https://img.shields.io/badge/platform-linux%20%7C%20macos%20%7C%20windows-lightgrey.svg">
+  <img alt="Linux · Windows" src="https://img.shields.io/badge/platform-linux%20%7C%20windows-lightgrey.svg">
   <img alt="Status: early development" src="https://img.shields.io/badge/status-early%20development-orange.svg">
 </p>
 
@@ -62,9 +59,20 @@
 
 > 아직 배포용 실행 파일은 없습니다. 먼저 [소스 빌드](#소스-빌드)를 따라 빌드해 주세요.
 
+저장소가 모여 있는 폴더를 등록한 뒤 웹 화면(http://127.0.0.1:5190)을 엽니다.
+
+Linux:
+
 ```bash
-devberth roots add ~/dev    # 저장소가 모여 있는 폴더 등록
-devberth                    # 웹 화면 열기 (http://127.0.0.1:5190)
+devberth roots add ~/dev
+devberth
+```
+
+Windows (PowerShell):
+
+```powershell
+devberth roots add C:\dev
+devberth
 ```
 
 웹 화면에는 앱마다 카드가 하나씩 있습니다. 포트를 고르고(추천 포트를 그대로 써도 됩니다) **실행**을 누르면
@@ -227,6 +235,7 @@ make test                    # Go 테스트, 타입 검사, Biome 린트
 ## 로드맵
 
 - [x] 레시피로 앱 찾기, worktree, 실행·종료, 로그, 포트 현황, 웹 화면(영어/한국어)
+- [ ] macOS 검증 (코드는 지원하지만 아직 실제로 테스트하지 못했습니다)
 - [ ] 배포용 실행 파일(GoReleaser), Homebrew, winget, Scoop
 - [ ] `devberth service install`: 로그인할 때 자동 실행 (systemd, launchd, 작업 스케줄러)
 - [ ] 직접 띄운 서버를 devberth로 가져오기
