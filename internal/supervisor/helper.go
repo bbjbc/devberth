@@ -27,6 +27,9 @@ func RunHelper(specFile string) int {
 	// child, so the server still gets the default behaviour, and we live to record its exit.
 	signal.Notify(make(chan os.Signal, 1), os.Interrupt, syscall.SIGTERM)
 
+	// Each launch starts a fresh log; the previous run is kept next to it as "<log>.1".
+	_ = os.Remove(s.Log + ".1")
+	_ = os.Rename(s.Log, s.Log+".1")
 	logw, err := openRotLog(s.Log, maxLogSize)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "devberth helper:", err)
