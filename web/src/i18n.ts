@@ -36,7 +36,8 @@ const en = {
   nothingListening: "Nothing listening.",
   noMatch: "Nothing matches.",
   welcomeTitle: "Point devberth at your code",
-  welcomeBody: "Add the folder that holds your repositories. devberth finds the dev servers inside — no config needed.",
+  welcomeBody:
+    "Add the folder that holds your repositories. devberth finds the dev servers inside — no config needed.",
   noAppsTitle: "No apps found",
   noAppsBody: "devberth found no dev servers in the folders below.",
   groups: "Groups",
@@ -98,7 +99,8 @@ const ko: typeof en = {
   nothingListening: "듣고 있는 포트가 없습니다.",
   noMatch: "맞는 것이 없습니다.",
   welcomeTitle: "코드가 있는 폴더를 알려 주세요",
-  welcomeBody: "저장소들이 들어 있는 폴더를 추가하면, 그 안의 개발 서버를 알아서 찾습니다. 설정은 필요 없습니다.",
+  welcomeBody:
+    "저장소들이 들어 있는 폴더를 추가하면, 그 안의 개발 서버를 알아서 찾습니다. 설정은 필요 없습니다.",
   noAppsTitle: "찾은 앱이 없습니다",
   noAppsBody: "아래 폴더에서 개발 서버를 찾지 못했습니다.",
   groups: "묶음",

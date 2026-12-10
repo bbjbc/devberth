@@ -1,4 +1,10 @@
-export type Status = "starting" | "installing" | "running" | "exited" | "failed" | "dead";
+export type Status =
+  | "starting"
+  | "installing"
+  | "running"
+  | "exited"
+  | "failed"
+  | "dead";
 
 export interface Link {
   env: string;
@@ -42,7 +48,14 @@ export interface Unit {
   toggles?: string[];
   linkTo?: string;
   log: string;
-  state: { status: string; childPid?: number; exitCode?: number; error?: string; started?: string; ended?: string };
+  state: {
+    status: string;
+    childPid?: number;
+    exitCode?: number;
+    error?: string;
+    started?: string;
+    ended?: string;
+  };
   alive: boolean;
   status: Status;
 }

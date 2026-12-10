@@ -14,7 +14,11 @@ export function takeTokenFromHash(): void {
 
 export class ApiError extends Error {}
 
-async function call<T>(path: string, body?: unknown, retried = false): Promise<T> {
+async function call<T>(
+  path: string,
+  body?: unknown,
+  retried = false,
+): Promise<T> {
   const headers: Record<string, string> = {};
   const token = load<string | null>(TOKEN_KEY, null);
   if (token) headers.Authorization = `Bearer ${token}`;
@@ -33,7 +37,8 @@ async function call<T>(path: string, body?: unknown, retried = false): Promise<T
     }
   }
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new ApiError((data as { error?: string }).error || res.statusText);
+  if (!res.ok)
+    throw new ApiError((data as { error?: string }).error || res.statusText);
   return data as T;
 }
 
@@ -41,12 +46,18 @@ export const api = {
   state: () => call<State>("/api/state"),
   rescan: () => call<unknown>("/api/rescan", {}),
   up: (r: UpRequest) => call<Unit>("/api/up", r),
-  upGroup: (group: string) => call<{ units: Unit[]; error?: string }>("/api/up-group", { group }),
+  upGroup: (group: string) =>
+    call<{ units: Unit[]; error?: string }>("/api/up-group", { group }),
   down: (id: string) => call<unknown>("/api/down", { id }),
   logs: (id: string, offset: number) =>
     call<{ text: string; offset: number; status: Unit["status"] }>(
       `/api/logs?id=${encodeURIComponent(id)}&offset=${offset}`,
     ),
-  roots: (body: { add?: string; remove?: string }) => call<{ roots: string[] }>("/api/roots", body),
-  pickRoot: (title: string) => call<{ roots: string[]; added?: string; cancelled?: boolean }>("/api/roots/pick", { title }),
+  roots: (body: { add?: string; remove?: string }) =>
+    call<{ roots: string[] }>("/api/roots", body),
+  pickRoot: (title: string) =>
+    call<{ roots: string[]; added?: string; cancelled?: boolean }>(
+      "/api/roots/pick",
+      { title },
+    ),
 };
