@@ -61,6 +61,17 @@ header (DNS rebinding) and the `Origin` of every change (CSRF). With `--host 0.0
 needs the access token stored in the settings folder. It refuses to run as root and only starts apps
 inside the folders you told it to scan.
 
+## Building
+
+The web screen is a React app in `web/`, built into `web/dist` and embedded into the binary.
+
+```bash
+make build            # pnpm --dir web install && pnpm --dir web build && go build ./cmd/devberth
+```
+
+`go build` alone also works; the binary then shows a short "screen not built" page and the CLI works as usual.
+For screen work, run `devberth serve --no-open` and `pnpm --dir web dev` (hot reload on http://localhost:5189).
+
 ## License
 
 MIT
