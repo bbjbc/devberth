@@ -1,0 +1,529 @@
+// Command devberth finds the dev servers in your repositories and starts them on a free port.
+package main
+
+import (
+	"bufio"
+	"context"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"net"
+	"net/http"
+	"os"
+	"os/exec"
+	"os/signal"
+	"runtime"
+	"strconv"
+	"strings"
+	"text/tabwriter"
+	"time"
+
+	"github.com/bbjbc/devberth/internal/config"
+	"github.com/bbjbc/devberth/internal/engine"
+	"github.com/bbjbc/devberth/internal/procinfo"
+	"github.com/bbjbc/devberth/internal/server"
+	"github.com/bbjbc/devberth/internal/supervisor"
+)
+
+var version = "dev"
+
+const usage = `devberth - find dev servers in your repos and start them on a free port
+
+Usage:
+  devberth [serve] [--host H] [--port P] [--no-open]   open the web screen
+  devberth ls [--json]                                list apps and running servers
+  devberth up <app|group> [-p PORT] [--wt WORKTREE] [--toggle NAME]... [--link API:PORT] [--dry-run]
+  devberth down <app[:port]|id>                       stop a server (or forget a dead one)
+  devberth logs <app[:port]|id> [-f] [-n LINES]       show a server's log
+  devberth ports [--json]                             every listening port and its owner
+  devberth roots [add|rm DIR]                         folders to scan
+  devberth version
+
+Settings: %s
+`
+
+func main() {
+	if len(os.Args) > 1 && os.Args[1] == "_run" {
+		if len(os.Args) < 3 {
+			os.Exit(2)
+		}
+		os.Exit(supervisor.RunHelper(os.Args[2]))
+	}
+	if err := run(os.Args[1:]); err != nil {
+		fmt.Fprintln(os.Stderr, "devberth:", err)
+		os.Exit(1)
+	}
+}
+
+func run(args []string) error {
+	cmd := "serve"
+	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
+		cmd, args = args[0], args[1:]
+	}
+	switch cmd {
+	case "serve":
+		return cmdServe(args)
+	case "ls", "list":
+		return cmdLs(args)
+	case "up", "start":
+		return cmdUp(args)
+	case "down", "stop":
+		return cmdDown(args)
+	case "logs", "log":
+		return cmdLogs(args)
+	case "ports":
+		return cmdPorts(args)
+	case "roots":
+		return cmdRoots(args)
+	case "version", "--version":
+		fmt.Println("devberth", version)
+		return nil
+	case "help", "-h", "--help":
+		fmt.Printf(usage, config.SettingsPath())
+		return nil
+	}
+	fmt.Fprintf(os.Stderr, usage, config.SettingsPath())
+	return fmt.Errorf("unknown command %q", cmd)
+}
+
+// splitArgs takes the leading positional arguments off so flags may follow them
+// ("devberth up shop-web -p 5199").
+func splitArgs(args []string) (pos, rest []string) {
+	for len(args) > 0 && !strings.HasPrefix(args[0], "-") {
+		pos, args = append(pos, args[0]), args[1:]
+	}
+	return pos, args
+}
+
+type listFlag []string
+
+func (l *listFlag) String() string     { return strings.Join(*l, ",") }
+func (l *listFlag) Set(v string) error { *l = append(*l, v); return nil }
+
+func cmdServe(args []string) error {
+	fs := flag.NewFlagSet("serve", flag.ExitOnError)
+	host := fs.String("host", "", "address to listen on (default 127.0.0.1)")
+	port := fs.Int("port", 0, "port for the web screen (default 5190)")
+	noOpen := fs.Bool("no-open", false, "do not open a browser")
+	_ = fs.Parse(args)
+	if isRoot() {
+		return errors.New("refusing to run as root: start devberth as your own account")
+	}
+	eng, err := engine.New()
+	if err != nil {
+		return err
+	}
+	st := eng.Settings()
+	if *host != "" {
+		st.Host = *host
+	}
+	if *port != 0 {
+		st.Port = *port
+	}
+	srv, err := server.New(eng, version)
+	if err != nil {
+		return err
+	}
+	addr := server.Addr(st)
+	browseHost := st.Host
+	if browseHost == "0.0.0.0" || browseHost == "::" {
+		browseHost = eng.PublicHost()
+	}
+	url := "http://" + net.JoinHostPort(browseHost, strconv.Itoa(st.Port)) + "/"
+	if srv.RequiresToken() {
+		url += "#t=" + srv.Token()
+	}
+
+	if alreadyServing(addr) {
+		fmt.Println("devberth is already running:", url)
+		if !*noOpen {
+			openBrowser(url)
+		}
+		return nil
+	}
+	ln, err := net.Listen("tcp", addr)
+	if err != nil {
+		return err
+	}
+	if len(st.Roots) == 0 {
+		fmt.Println("No folders to scan yet. Add one in the web screen or run: devberth roots add <dir>")
+	}
+	res := eng.Rescan()
+	fmt.Printf("devberth %s  %d apps  %s\n", version, len(res.Apps), url)
+	if srv.RequiresToken() {
+		fmt.Println("Listening beyond this machine: the link above carries the access token. Share it only with people you trust.")
+	}
+	if !*noOpen {
+		openBrowser(url)
+	}
+	hs := &http.Server{Handler: srv.Handler(), ReadHeaderTimeout: 10 * time.Second}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
+	go func() {
+		<-ctx.Done()
+		sctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		defer cancel()
+		_ = hs.Shutdown(sctx)
+	}()
+	if err := hs.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		return err
+	}
+	fmt.Println("devberth stopped. Servers it started keep running; it will find them again next time.")
+	return nil
+}
+
+func alreadyServing(addr string) bool {
+	host, port, _ := net.SplitHostPort(addr)
+	if host == "0.0.0.0" || host == "::" || host == "" {
+		host = "127.0.0.1"
+	}
+	c := http.Client{Timeout: 700 * time.Millisecond}
+	resp, err := c.Get("http://" + net.JoinHostPort(host, port) + "/api/state")
+	if err != nil {
+		return false
+	}
+	resp.Body.Close()
+	return resp.StatusCode == http.StatusOK || resp.StatusCode == http.StatusUnauthorized
+}
+
+func openBrowser(url string) {
+	var c *exec.Cmd
+	switch runtime.GOOS {
+	case "windows":
+		c = exec.Command("rundll32", "url.dll,FileProtocolHandler", url)
+	case "darwin":
+		c = exec.Command("open", url)
+	default:
+		c = exec.Command("xdg-open", url)
+	}
+	_ = c.Start()
+}
+
+func cmdLs(args []string) error {
+	fs := flag.NewFlagSet("ls", flag.ExitOnError)
+	asJSON := fs.Bool("json", false, "print JSON")
+	_ = fs.Parse(args)
+	eng, err := engine.New()
+	if err != nil {
+		return err
+	}
+	res := eng.Rescan()
+	units, _ := supervisor.List()
+	if *asJSON {
+		return printJSON(map[string]any{"apps": res.Apps, "units": units, "groups": res.Groups, "errors": res.Errors})
+	}
+	for _, e := range res.Errors {
+		fmt.Fprintln(os.Stderr, "warning:", e)
+	}
+	if len(res.Apps) == 0 {
+		fmt.Println("No apps found in:", strings.Join(res.Roots, ", "))
+		if len(res.Roots) == 0 {
+			fmt.Println("Add a folder: devberth roots add <dir>")
+		}
+		return nil
+	}
+	tw := tabwriter.NewWriter(os.Stdout, 0, 2, 2, ' ', 0)
+	fmt.Fprintln(tw, "APP\tKIND\tPORTS\tWORKTREES\tFOLDER")
+	for _, a := range res.Apps {
+		wts := make([]string, 0, len(a.Worktrees))
+		for _, w := range a.Worktrees {
+			wts = append(wts, w.Name)
+		}
+		ports := "-"
+		if a.Ports[0] != 0 {
+			ports = fmt.Sprintf("%d-%d", a.Ports[0], a.Ports[1])
+		}
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n", a.Name, a.Label, ports, strings.Join(wts, ","), a.Worktrees[0].Dir)
+	}
+	tw.Flush()
+	if len(res.Groups) > 0 {
+		fmt.Println()
+		for g, m := range res.Groups {
+			fmt.Printf("group %s: %s\n", g, strings.Join(m, ", "))
+		}
+	}
+	if len(units) > 0 {
+		fmt.Println()
+		printUnits(units)
+	}
+	return nil
+}
+
+func printUnits(units []*supervisor.Unit) {
+	tw := tabwriter.NewWriter(os.Stdout, 0, 2, 2, ' ', 0)
+	fmt.Fprintln(tw, "SERVER\tSTATUS\tWORKTREE\tSINCE\tURL")
+	for _, u := range units {
+		since := ""
+		if !u.State.Started.IsZero() {
+			since = time.Since(u.State.Started).Round(time.Second).String()
+		}
+		status := u.Status
+		if u.State.Error != "" && !u.Alive {
+			status += " (" + u.State.Error + ")"
+		}
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\thttp://localhost:%d/\n", u.ID, status, u.Worktree, since, u.Port)
+	}
+	tw.Flush()
+}
+
+func cmdUp(args []string) error {
+	pos, rest := splitArgs(args)
+	fs := flag.NewFlagSet("up", flag.ExitOnError)
+	port := fs.Int("p", 0, "port (default: next free port in the app's range)")
+	wt := fs.String("wt", "", "worktree (branch or folder name)")
+	link := fs.String("link", "", "API to talk to, as app:port")
+	dry := fs.Bool("dry-run", false, "print what would run without starting it")
+	asJSON := fs.Bool("json", false, "print JSON")
+	var toggles listFlag
+	fs.Var(&toggles, "toggle", "toggle to switch on (repeatable)")
+	_ = fs.Parse(rest)
+	pos = append(pos, fs.Args()...)
+	if len(pos) != 1 {
+		return errors.New("usage: devberth up <app|group> [-p PORT] [--wt WORKTREE] [--toggle NAME] [--link API:PORT]")
+	}
+	if isRoot() {
+		return errors.New("refusing to run as root")
+	}
+	eng, err := engine.New()
+	if err != nil {
+		return err
+	}
+	res := eng.Rescan()
+	name := pos[0]
+	if res.Find(name) == nil {
+		if _, ok := res.Groups[name]; ok {
+			units, err := eng.UpGroup(name, *wt, "")
+			if *asJSON {
+				_ = printJSON(units)
+			} else if len(units) > 0 {
+				printUnits(units)
+			}
+			return err
+		}
+	}
+	o := engine.UpOptions{App: name, Worktree: *wt, Port: *port, Toggles: toggles}
+	if *link != "" {
+		to, p, ok := strings.Cut(*link, ":")
+		lp, err := strconv.Atoi(p)
+		if !ok || err != nil {
+			return fmt.Errorf("--link wants app:port, got %q", *link)
+		}
+		o.LinkTo, o.LinkPort = to, lp
+	}
+	if *dry {
+		spec, err := eng.Plan(o)
+		if err != nil {
+			return err
+		}
+		if *asJSON {
+			return printJSON(spec)
+		}
+		fmt.Printf("dir   %s\nport  %d\ncmd   %s\n", spec.Dir, spec.Port, spec.Cmd)
+		for k, v := range spec.Env {
+			fmt.Printf("env   %s=%s\n", k, v)
+		}
+		return nil
+	}
+	u, err := eng.Up(o)
+	if err != nil {
+		return err
+	}
+	if *asJSON {
+		return printJSON(u)
+	}
+	fmt.Printf("%s %s  http://localhost:%d/  (log: devberth logs %s:%d)\n", u.ID, u.Status, u.Port, u.App, u.Port)
+	return nil
+}
+
+// resolveUnit accepts "app:port", a unit id, or an app name with exactly one server.
+func resolveUnit(arg string) (string, error) {
+	if app, p, ok := strings.Cut(arg, ":"); ok {
+		port, err := strconv.Atoi(p)
+		if err != nil {
+			return "", fmt.Errorf("bad port in %q", arg)
+		}
+		return supervisor.ID(app, port), nil
+	}
+	units, err := supervisor.List()
+	if err != nil {
+		return "", err
+	}
+	var matches []string
+	for _, u := range units {
+		if u.ID == arg {
+			return arg, nil
+		}
+		if u.App == arg {
+			matches = append(matches, u.ID)
+		}
+	}
+	switch len(matches) {
+	case 0:
+		return "", fmt.Errorf("no server for %q", arg)
+	case 1:
+		return matches[0], nil
+	}
+	return "", fmt.Errorf("%s has several servers (%s); say which port", arg, strings.Join(matches, ", "))
+}
+
+func cmdDown(args []string) error {
+	pos, _ := splitArgs(args)
+	if len(pos) == 0 {
+		return errors.New("usage: devberth down <app[:port]|id>...")
+	}
+	for _, a := range pos {
+		id, err := resolveUnit(a)
+		if err != nil {
+			return err
+		}
+		if err := supervisor.Stop(id); err != nil {
+			return err
+		}
+		fmt.Println("stopped", id)
+	}
+	return nil
+}
+
+func cmdLogs(args []string) error {
+	pos, rest := splitArgs(args)
+	fs := flag.NewFlagSet("logs", flag.ExitOnError)
+	follow := fs.Bool("f", false, "keep printing new output")
+	lines := fs.Int("n", 100, "lines to show")
+	_ = fs.Parse(rest)
+	pos = append(pos, fs.Args()...)
+	if len(pos) != 1 {
+		return errors.New("usage: devberth logs <app[:port]|id> [-f] [-n LINES]")
+	}
+	id, err := resolveUnit(pos[0])
+	if err != nil {
+		return err
+	}
+	path := supervisor.LogPath(id)
+	text, off, err := server.ReadLog(path, -1, 256<<10)
+	if err != nil {
+		return err
+	}
+	fmt.Print(lastLines(text, *lines))
+	if !*follow {
+		return nil
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-time.After(500 * time.Millisecond):
+		}
+		var chunk string
+		chunk, off, err = server.ReadLog(path, off, 0)
+		if err != nil {
+			return err
+		}
+		fmt.Print(chunk)
+	}
+}
+
+func lastLines(s string, n int) string {
+	if n <= 0 {
+		return s
+	}
+	var out []string
+	sc := bufio.NewScanner(strings.NewReader(s))
+	sc.Buffer(make([]byte, 64<<10), 1<<20)
+	for sc.Scan() {
+		out = append(out, sc.Text())
+		if len(out) > n {
+			out = out[1:]
+		}
+	}
+	if len(out) == 0 {
+		return ""
+	}
+	return strings.Join(out, "\n") + "\n"
+}
+
+func cmdPorts(args []string) error {
+	fs := flag.NewFlagSet("ports", flag.ExitOnError)
+	asJSON := fs.Bool("json", false, "print JSON")
+	_ = fs.Parse(args)
+	ls, err := procinfo.Listeners()
+	if err != nil {
+		return err
+	}
+	if *asJSON {
+		return printJSON(ls)
+	}
+	units, _ := supervisor.List()
+	byPort := map[int]string{}
+	for _, u := range units {
+		if u.Alive {
+			byPort[u.Port] = u.ID
+		}
+	}
+	tw := tabwriter.NewWriter(os.Stdout, 0, 2, 2, ' ', 0)
+	fmt.Fprintln(tw, "PORT\tADDRESS\tUSER\tPROCESS\tSERVER")
+	for _, l := range ls {
+		proc, unit := "", ""
+		if l.Mine {
+			proc = fmt.Sprintf("%s (%d)", l.Name, l.PID)
+			unit = byPort[l.Port]
+		}
+		user := l.User
+		if user == "" {
+			user = "?"
+		}
+		fmt.Fprintf(tw, "%d\t%s\t%s\t%s\t%s\n", l.Port, l.Addr, user, proc, unit)
+	}
+	return tw.Flush()
+}
+
+func cmdRoots(args []string) error {
+	st, err := config.LoadSettings()
+	if err != nil {
+		return err
+	}
+	if len(args) == 0 {
+		if len(st.Roots) == 0 {
+			fmt.Println("No folders yet. Add one: devberth roots add <dir>")
+		}
+		for _, r := range st.Roots {
+			fmt.Println(r)
+		}
+		return nil
+	}
+	if len(args) != 2 {
+		return errors.New("usage: devberth roots [add|rm DIR]")
+	}
+	switch args[0] {
+	case "add":
+		changed, err := st.AddRoot(args[1])
+		if err != nil {
+			return err
+		}
+		if !changed {
+			fmt.Println("already in the list")
+			return nil
+		}
+	case "rm", "remove":
+		if !st.RemoveRoot(args[1]) {
+			return fmt.Errorf("%s is not in the list", args[1])
+		}
+	default:
+		return errors.New("usage: devberth roots [add|rm DIR]")
+	}
+	if err := st.Save(); err != nil {
+		return err
+	}
+	for _, r := range st.Roots {
+		fmt.Println(r)
+	}
+	return nil
+}
+
+func printJSON(v any) error {
+	enc := json.NewEncoder(os.Stdout)
+	enc.SetIndent("", "  ")
+	return enc.Encode(v)
+}
