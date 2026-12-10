@@ -63,7 +63,7 @@ It is one binary with a small web screen and a CLI, for your laptop or a server 
 
 Download the archive for your platform from the [latest release](https://github.com/bbjbc/devberth/releases/latest),
 unpack it and put `devberth` (`devberth.exe` on Windows) somewhere on your `PATH`.
-macOS archives are published from the next release on; until then, [build from source](#building-from-source) on a Mac.
+Archives are published for Linux, macOS and Windows (amd64 and arm64).
 
 Tell devberth where your repositories live, then open the web screen at http://127.0.0.1:5190.
 

@@ -60,7 +60,7 @@
 
 [최신 릴리스](https://github.com/bbjbc/devberth/releases/latest)에서 내 OS에 맞는 압축 파일을 받아 풀고,
 `devberth`(Windows는 `devberth.exe`)를 `PATH`에 있는 폴더에 넣으세요.
-macOS용 파일은 다음 릴리스부터 올라갑니다. 그 전까지 Mac에서는 [소스 빌드](#소스-빌드)로 설치해 주세요.
+Linux·macOS·Windows용 파일(amd64, arm64)을 모두 제공합니다.
 
 저장소가 모여 있는 폴더를 등록한 뒤 웹 화면(http://127.0.0.1:5190)을 엽니다.
 
