@@ -1,0 +1,51 @@
+# Builds and publishes a release when a v* tag is pushed (.github/workflows/release.yml).
+version: 2
+project_name: devberth
+
+before:
+  hooks:
+    # The web screen is embedded into the binary, so build it first.
+    - pnpm --dir web install --frozen-lockfile
+    - pnpm --dir web build
+
+builds:
+  - id: devberth
+    main: ./cmd/devberth
+    binary: devberth
+    env:
+      - CGO_ENABLED=0
+    goos: [linux, windows, darwin]
+    goarch: [amd64, arm64]
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w -X main.version=v{{ .Version }}
+
+archives:
+  - name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    wrap_in_directory: true
+    files:
+      - LICENSE
+      - README.md
+      - README.ko.md
+
+checksum:
+  name_template: checksums.txt
+
+snapshot:
+  version_template: "{{ incpatch .Version }}-snapshot"
+
+changelog:
+  use: github
+  sort: asc
+  filters:
+    exclude:
+      - "^test"
+      - "^chore"
+      - "^docs"
+      - "^build"
+      - "^ci"
