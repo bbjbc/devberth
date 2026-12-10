@@ -28,6 +28,7 @@ import (
 	"github.com/bbjbc/devberth/internal/discover"
 	"github.com/bbjbc/devberth/internal/engine"
 	"github.com/bbjbc/devberth/internal/paths"
+	"github.com/bbjbc/devberth/internal/picker"
 	"github.com/bbjbc/devberth/internal/procinfo"
 	"github.com/bbjbc/devberth/internal/supervisor"
 	"github.com/bbjbc/devberth/web"
@@ -97,6 +98,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/down", s.handleDown)
 	mux.HandleFunc("GET /api/logs", s.handleLogs)
 	mux.HandleFunc("POST /api/roots", s.handleRoots)
+	mux.HandleFunc("POST /api/roots/pick", s.handlePickRoot)
 	mux.HandleFunc("GET /{$}", s.handleIndex)
 	mux.HandleFunc("GET /assets/", s.handleIndex)
 	mux.HandleFunc("GET /favicon.svg", s.handleIndex)
@@ -187,6 +189,7 @@ type stateView struct {
 	Ports     []portView          `json:"ports"`
 	Groups    map[string][]string `json:"groups,omitempty"`
 	Roots     []string            `json:"roots"`
+	CanPick   bool                `json:"canPick"`
 	Errors    []string            `json:"errors,omitempty"`
 	ScannedAt time.Time           `json:"scannedAt"`
 }
@@ -198,6 +201,7 @@ func (s *Server) handleState(w http.ResponseWriter, _ *http.Request) {
 	v := stateView{
 		Version: s.version, Me: procinfo.Me(), Bind: s.eng.Bind(),
 		Units: units, Groups: res.Groups, Roots: res.Roots, Errors: res.Errors, ScannedAt: res.ScannedAt,
+		CanPick: s.canPick(),
 	}
 	if err != nil {
 		v.Errors = append(v.Errors, "port list: "+err.Error())
@@ -368,6 +372,50 @@ func errOr(u *supervisor.Unit, err error) string {
 		return "error: " + err.Error()
 	}
 	return u.ID + " " + u.Status
+}
+
+// canPick: the folder dialog opens on the machine running devberth, so only offer it
+// when the screen is served to that same machine.
+func (s *Server) canPick() bool { return !s.requireToken && picker.Available() }
+
+func (s *Server) handlePickRoot(w http.ResponseWriter, r *http.Request) {
+	if !s.canPick() {
+		writeErr(w, http.StatusForbidden, errors.New("the folder dialog is only available on this machine"))
+		return
+	}
+	var body struct {
+		Title string `json:"title"`
+	}
+	_ = readBody(r, &body)
+	if body.Title == "" {
+		body.Title = "devberth"
+	}
+	dir, err := picker.PickFolder(body.Title)
+	switch {
+	case errors.Is(err, picker.ErrCancelled):
+		writeJSON(w, map[string]any{"cancelled": true, "roots": s.eng.Settings().Roots})
+		return
+	case errors.Is(err, picker.ErrBusy):
+		writeErr(w, http.StatusConflict, err)
+		return
+	case err != nil:
+		writeErr(w, http.StatusInternalServerError, err)
+		return
+	}
+	st := s.eng.Settings()
+	changed, err := st.AddRoot(dir)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	if changed {
+		if err := st.Save(); err != nil {
+			writeErr(w, http.StatusInternalServerError, err)
+			return
+		}
+		s.eng.Rescan()
+	}
+	writeJSON(w, map[string]any{"added": dir, "roots": st.Roots})
 }
 
 func readBody(r *http.Request, v any) error {
