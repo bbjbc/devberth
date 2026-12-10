@@ -10,7 +10,8 @@
 <p align="center">
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue.svg"></a>
   <img alt="Go 1.27+" src="https://img.shields.io/badge/go-1.27%2B-00ADD8.svg">
-  <img alt="Linux · Windows" src="https://img.shields.io/badge/platform-linux%20%7C%20windows-lightgrey.svg">
+  <a href="https://github.com/bbjbc/devberth/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/bbjbc/devberth/actions/workflows/ci.yml/badge.svg?branch=main"></a>
+  <img alt="Linux · macOS · Windows" src="https://img.shields.io/badge/platform-linux%20%7C%20macos%20%7C%20windows-lightgrey.svg">
   <img alt="Status: early development" src="https://img.shields.io/badge/status-early%20development-orange.svg">
 </p>
 
@@ -62,7 +63,7 @@ It is one binary with a small web screen and a CLI, for your laptop or a server 
 
 Download the archive for your platform from the [latest release](https://github.com/bbjbc/devberth/releases/latest),
 unpack it and put `devberth` (`devberth.exe` on Windows) somewhere on your `PATH`.
-There is no macOS build yet because it has not been tested — on a Mac, [build from source](#building-from-source).
+macOS archives are published from the next release on; until then, [build from source](#building-from-source) on a Mac.
 
 Tell devberth where your repositories live, then open the web screen at http://127.0.0.1:5190.
 
@@ -237,11 +238,14 @@ pnpm --dir web dev           # screen with hot reload on http://localhost:5189
 make test                    # Go tests, TypeScript check and Biome lint
 ```
 
+Every push runs the Go tests on Linux, macOS and Windows. Pushing a `v*` tag publishes a release with
+[GoReleaser](https://goreleaser.com) (see [`.goreleaser.yaml`](.goreleaser.yaml)).
+
 ## Roadmap
 
 - [x] Detection recipes, worktrees, start/stop, logs, port map, web screen (English/Korean)
-- [ ] Verify on macOS (the code supports it, but it has not been tested yet)
-- [ ] Automated releases (GoReleaser), Homebrew, winget, Scoop
+- [x] Automated tests on Linux, macOS and Windows (CI) and releases with GoReleaser
+- [ ] Homebrew, winget, Scoop
 - [ ] `devberth service install` — start at login (systemd, launchd, Task Scheduler)
 - [ ] Import servers you started by hand
 - [ ] More recipes: Django, Flask, Rails, SvelteKit, Nuxt, Remix, Angular, Go (air), Spring Boot

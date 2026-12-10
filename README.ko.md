@@ -10,7 +10,8 @@
 <p align="center">
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue.svg"></a>
   <img alt="Go 1.27+" src="https://img.shields.io/badge/go-1.27%2B-00ADD8.svg">
-  <img alt="Linux · Windows" src="https://img.shields.io/badge/platform-linux%20%7C%20windows-lightgrey.svg">
+  <a href="https://github.com/bbjbc/devberth/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/bbjbc/devberth/actions/workflows/ci.yml/badge.svg?branch=main"></a>
+  <img alt="Linux · macOS · Windows" src="https://img.shields.io/badge/platform-linux%20%7C%20macos%20%7C%20windows-lightgrey.svg">
   <img alt="Status: early development" src="https://img.shields.io/badge/status-early%20development-orange.svg">
 </p>
 
@@ -59,7 +60,7 @@
 
 [최신 릴리스](https://github.com/bbjbc/devberth/releases/latest)에서 내 OS에 맞는 압축 파일을 받아 풀고,
 `devberth`(Windows는 `devberth.exe`)를 `PATH`에 있는 폴더에 넣으세요.
-macOS용 파일은 아직 테스트하지 못해서 올리지 않았습니다. Mac에서는 [소스 빌드](#소스-빌드)로 설치해 주세요.
+macOS용 파일은 다음 릴리스부터 올라갑니다. 그 전까지 Mac에서는 [소스 빌드](#소스-빌드)로 설치해 주세요.
 
 저장소가 모여 있는 폴더를 등록한 뒤 웹 화면(http://127.0.0.1:5190)을 엽니다.
 
@@ -234,11 +235,14 @@ pnpm --dir web dev           # 수정하면 바로 반영되는 개발 화면 (h
 make test                    # Go 테스트, 타입 검사, Biome 린트
 ```
 
+푸시할 때마다 Linux·macOS·Windows에서 Go 테스트가 돌아갑니다. `v*` 태그를 올리면
+[GoReleaser](https://goreleaser.com)가 릴리스를 만듭니다([`.goreleaser.yaml`](.goreleaser.yaml) 참고).
+
 ## 로드맵
 
 - [x] 레시피로 앱 찾기, worktree, 실행·종료, 로그, 포트 현황, 웹 화면(영어/한국어)
-- [ ] macOS 검증 (코드는 지원하지만 아직 실제로 테스트하지 못했습니다)
-- [ ] 릴리스 자동화(GoReleaser), Homebrew, winget, Scoop
+- [x] Linux·macOS·Windows 자동 테스트(CI), GoReleaser로 릴리스
+- [ ] Homebrew, winget, Scoop
 - [ ] `devberth service install`: 로그인할 때 자동 실행 (systemd, launchd, 작업 스케줄러)
 - [ ] 직접 띄운 서버를 devberth로 가져오기
 - [ ] 레시피 추가: Django, Flask, Rails, SvelteKit, Nuxt, Remix, Angular, Go(air), Spring Boot
