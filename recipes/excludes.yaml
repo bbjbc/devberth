@@ -1,0 +1,14 @@
+# Scripts that match any of these patterns are never treated as a dev server:
+# they start several apps at once, hand off to another folder, or only watch-build a library.
+scripts:
+  - '(^|\s)turbo(\s|$)'
+  - '(^|\s)concurrently(\s|$)'
+  - '(^|\s)npm-run-all(\s|$)'
+  - '(^|\s)run-p(\s|$)'
+  - '(^|\s)nx(\s|$)'
+  - '(^|\s)lerna(\s|$)'
+  - '--filter(\s|=)'
+  - '(^|\s)-C\s'
+  - '--workspace(\s|=)'
+  - '(^|\s)tsup(\s|$)'
+  - 'tsc\s+(.*\s)?(-w|--watch)'

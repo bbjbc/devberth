@@ -1,0 +1,11 @@
+id: vite
+label: Vite
+kind: web
+match:
+  file: package.json
+  script: { name: dev, pattern: '(^|\s|/)vite(\s|$)' }
+run: "{run:dev} --port {port} --host {bind} --strictPort"
+ports: [5196, 5205]
+install_if_missing: node_modules
+install: "{pm} install"
+link_from_env: 'VITE_.*API.*(URL|HOST)'

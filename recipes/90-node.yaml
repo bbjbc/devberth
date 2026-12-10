@@ -1,0 +1,11 @@
+id: node
+label: Node server
+kind: api
+match:
+  file: package.json
+  script: { name: dev, pattern: '(^|\s)(node|nodemon|tsx|ts-node|ts-node-dev|bun)(\s|$)' }
+run: "{run:dev}"
+env: { PORT: "{port}", HOST: "{bind}" }
+ports: [3100, 3109]
+install_if_missing: node_modules
+install: "{pm} install"

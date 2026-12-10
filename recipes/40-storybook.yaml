@@ -1,0 +1,10 @@
+id: storybook
+label: Storybook
+kind: web
+match:
+  file: package.json
+  script: { name: storybook, pattern: 'storybook\s+dev|start-storybook' }
+run: "{run:storybook} --port {port} --host {bind} --ci"
+ports: [6006, 6015]
+install_if_missing: node_modules
+install: "{pm} install"

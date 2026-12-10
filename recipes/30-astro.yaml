@@ -1,0 +1,11 @@
+id: astro
+label: Astro
+kind: web
+match:
+  file: package.json
+  script: { name: dev, pattern: '(^|\s|/)astro(\s+dev)?(\s|$)' }
+run: "{run:dev} --port {port} --host {bind}"
+ports: [4321, 4330]
+install_if_missing: node_modules
+install: "{pm} install"
+link_from_env: 'PUBLIC_.*API.*(URL|HOST)'

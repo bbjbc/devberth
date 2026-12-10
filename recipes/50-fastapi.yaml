@@ -1,0 +1,14 @@
+id: fastapi
+label: FastAPI
+kind: api
+match:
+  file: [app/main.py, src/app/main.py, main.py]
+  contains: 'FastAPI\('
+run: "uv run{python_flag} python -m uvicorn {module}:app --host {bind} --port {port} --reload"
+ports: [8000, 8009]
+python_from: Dockerfile
+toggles_from_code:
+  no-auth:
+    pattern: 'AUTH_DISABLED'
+    ext: [.py]
+    env: { AUTH_DISABLED: "true" }
