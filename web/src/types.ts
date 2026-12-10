@@ -66,6 +66,7 @@ export interface State {
   ports: Port[];
   groups?: Record<string, string[]>;
   roots: string[];
+  canPick: boolean;
   errors?: string[];
   scannedAt: string;
 }

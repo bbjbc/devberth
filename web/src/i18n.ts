@@ -51,6 +51,15 @@ const en = {
   worktree: "Worktree",
   language: "한국어",
   langShort: "한",
+  pickFolder: "Choose folder…",
+  orType: "or type a path",
+  allApps: "All",
+  runningOnly: "Running",
+  started: "Started",
+  stopped: "Stopped",
+  folderAdded: "Folder added",
+  noRunning: "Nothing is running.",
+  ports_range: "ports",
 };
 
 const ko: typeof en = {
@@ -104,6 +113,15 @@ const ko: typeof en = {
   worktree: "worktree",
   language: "English",
   langShort: "EN",
+  pickFolder: "폴더 선택…",
+  orType: "또는 경로 직접 입력",
+  allApps: "전체",
+  runningOnly: "실행 중",
+  started: "띄웠습니다",
+  stopped: "내렸습니다",
+  folderAdded: "폴더를 추가했습니다",
+  noRunning: "실행 중인 앱이 없습니다.",
+  ports_range: "포트",
 };
 
 export type Lang = "en" | "ko";

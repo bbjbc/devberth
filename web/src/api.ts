@@ -48,4 +48,5 @@ export const api = {
       `/api/logs?id=${encodeURIComponent(id)}&offset=${offset}`,
     ),
   roots: (body: { add?: string; remove?: string }) => call<{ roots: string[] }>("/api/roots", body),
+  pickRoot: (title: string) => call<{ roots: string[]; added?: string; cancelled?: boolean }>("/api/roots/pick", { title }),
 };
