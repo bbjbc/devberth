@@ -49,3 +49,6 @@ changelog:
       - "^docs"
       - "^build"
       - "^ci"
+
+release:
+  name_template: "devberth {{ .Tag }}"
