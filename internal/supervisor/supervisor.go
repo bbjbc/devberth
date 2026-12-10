@@ -228,7 +228,10 @@ func spawnHelper(exe, spec, dir string) (int, error) {
 		}
 	}
 	pid := cmd.Process.Pid
-	_ = cmd.Process.Release()
+	// Reap the helper when it exits. On Unix an unreaped child stays a zombie
+	// for as long as this process lives (devberth serve runs for days), and a
+	// zombie still looks like a running process.
+	go func() { _ = cmd.Wait() }()
 	return pid, nil
 }
 

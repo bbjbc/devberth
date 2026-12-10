@@ -5,6 +5,7 @@ import (
 	"context"
 	"net"
 	"os/user"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -141,6 +142,10 @@ func Alive(pid int, startMs int64) bool {
 		return false
 	}
 	if running, err := p.IsRunning(); err != nil || !running {
+		return false
+	}
+	// A zombie has exited and only waits to be reaped by its parent.
+	if st, err := p.Status(); err == nil && slices.Contains(st, process.Zombie) {
 		return false
 	}
 	if startMs == 0 {
