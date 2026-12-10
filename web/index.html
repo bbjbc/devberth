@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>devberth</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%232f9e6e'/%3E%3Cpath d='M4 11V5l4 3 4-3v6' stroke='white' stroke-width='1.6' fill='none'/%3E%3C/svg%3E">
+<style>
+:root {
+  --bg: #f7f7f5; --panel: #ffffff; --fg: #1d1d1b; --muted: #74746f; --line: #e3e3de;
+  --accent: #2f9e6e; --accent-fg: #ffffff; --warn: #b7791f; --bad: #c53030; --soft: #eef6f1;
+  --code: #f0f0ec; --shadow: 0 1px 2px rgba(0,0,0,.05);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #161615; --panel: #1f1f1d; --fg: #e9e9e4; --muted: #9a9a93; --line: #33332f;
+    --accent: #3dbb84; --accent-fg: #0d1f17; --warn: #e0a23a; --bad: #f06b6b; --soft: #1f2d26;
+    --code: #2a2a27; --shadow: none;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
+header { display: flex; align-items: center; gap: 12px; padding: 12px 20px; border-bottom: 1px solid var(--line); background: var(--panel); position: sticky; top: 0; z-index: 5; }
+header h1 { font-size: 16px; margin: 0; letter-spacing: .2px; }
+header .sp { flex: 1; }
+main { max-width: 1100px; margin: 0 auto; padding: 16px 20px 120px; }
+button, select, input { font: inherit; color: inherit; }
+button { border: 1px solid var(--line); background: var(--panel); border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+button:hover { border-color: var(--muted); }
+button.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); font-weight: 600; }
+button.ghost { border-color: transparent; background: transparent; padding: 2px 6px; }
+button:disabled { opacity: .5; cursor: default; }
+select, input[type=text] { border: 1px solid var(--line); background: var(--panel); border-radius: 6px; padding: 3px 6px; }
+.muted { color: var(--muted); }
+.small { font-size: 12px; }
+code, pre { font-family: ui-monospace, "Cascadia Code", Menlo, Consolas, monospace; font-size: 12px; }
+section { margin-top: 20px; }
+section > h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); margin: 0 0 8px; font-weight: 600; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow); }
+.repo { padding: 8px 14px; font-weight: 600; border-bottom: 1px solid var(--line); display: flex; gap: 8px; align-items: baseline; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+.row:last-child { border-bottom: 0; }
+.name { min-width: 170px; }
+.name b { font-weight: 600; }
+.badge { display: inline-block; font-size: 11px; padding: 0 6px; border-radius: 10px; border: 1px solid var(--line); color: var(--muted); margin-left: 6px; }
+.opts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; flex: 1; }
+.opts label { display: inline-flex; gap: 4px; align-items: center; }
+.start { display: inline-flex; }
+.start .primary { border-radius: 6px 0 0 6px; }
+.start .more { border-radius: 0 6px 6px 0; border-left: 0; padding: 4px 8px; }
+.pills { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; padding-left: 0; }
+.pills:empty { display: none; }
+.pill { display: inline-flex; align-items: center; gap: 2px; border-radius: 14px; padding: 1px 4px 1px 10px; background: var(--soft); border: 1px solid var(--accent); }
+.pill .port { font-weight: 600; color: var(--accent); }
+.pill.installing, .pill.starting { border-color: var(--warn); }
+.pill.installing .port, .pill.starting .port { color: var(--warn); }
+.pill.failed, .pill.dead { border-color: var(--bad); background: transparent; }
+.pill.failed .port, .pill.dead .port { color: var(--bad); }
+.pill.exited { border-color: var(--line); background: transparent; }
+.pill.exited .port { color: var(--muted); }
+.pill .meta { font-size: 11px; color: var(--muted); margin: 0 4px; }
+.pill a, .pill button { color: inherit; text-decoration: none; padding: 0 5px; border: 0; background: none; }
+.panel { width: 100%; background: var(--code); border-radius: 8px; padding: 10px; display: none; }
+.panel.open { display: block; }
+.panel .line { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+.panel pre { margin: 0; white-space: pre-wrap; word-break: break-all; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 6px 14px; border-bottom: 1px solid var(--line); }
+th { font-size: 12px; color: var(--muted); font-weight: 600; }
+tr:last-child td { border-bottom: 0; }
+tr.other td { color: var(--muted); }
+.empty { padding: 24px; text-align: center; color: var(--muted); }
+.groups { display: flex; flex-wrap: wrap; gap: 8px; }
+.toast { position: fixed; right: 16px; bottom: 16px; max-width: 460px; background: var(--panel); border: 1px solid var(--bad); color: var(--fg); padding: 10px 14px; border-radius: 8px; box-shadow: 0 4px 16px rgba(0,0,0,.15); display: none; z-index: 20; white-space: pre-wrap; }
+.toast.show { display: block; }
+#logs { position: fixed; left: 0; right: 0; bottom: 0; height: 45vh; background: var(--panel); border-top: 1px solid var(--line); display: none; flex-direction: column; z-index: 10; }
+#logs.open { display: flex; }
+#logs .bar { display: flex; align-items: center; gap: 10px; padding: 6px 14px; border-bottom: 1px solid var(--line); }
+#logs pre { flex: 1; margin: 0; overflow: auto; padding: 10px 14px; background: var(--code); white-space: pre-wrap; word-break: break-all; }
+.roots { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 10px 14px; }
+.root { display: inline-flex; align-items: center; gap: 4px; background: var(--code); border-radius: 6px; padding: 1px 4px 1px 8px; }
+@media (max-width: 640px) { .name { min-width: 0; width: 100%; } header { padding: 10px 14px; } main { padding: 12px 14px 120px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>devberth</h1>
+  <span class="muted small" id="me"></span>
+  <span class="sp"></span>
+  <button id="rescan" data-t="rescan"></button>
+  <button id="lang" class="ghost"></button>
+</header>
+<main>
+  <section id="groupsSec" hidden><h2 data-t="groups"></h2><div class="groups" id="groups"></div></section>
+  <section><h2 data-t="apps"></h2><div id="apps"></div></section>
+  <section><h2 data-t="ports"></h2><div class="card" id="ports"></div></section>
+  <section><h2 data-t="folders"></h2><div class="card" id="roots"></div></section>
+</main>
+<div id="logs">
+  <div class="bar"><b id="logTitle"></b><span class="muted small" id="logStatus"></span><span style="flex:1"></span>
+    <label class="small"><input type="checkbox" id="logFollow" checked> <span data-t="follow"></span></label>
+    <button class="ghost" id="logClose">✕</button></div>
+  <pre id="logText"></pre>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+"use strict";
+const DICT = {
+  en: {
+    rescan: "Rescan", groups: "Groups", apps: "Apps", ports: "Ports on this machine", folders: "Scanned folders",
+    follow: "Follow", noApps: "No apps found. Add a folder below that holds your repositories.",
+    port: "Port", addr: "Address", user: "User", process: "Process", server: "Server",
+    noPorts: "Nothing is listening.", add: "Add", addFolder: "Absolute folder path", remove: "Remove",
+    open: "Open in browser", log: "Log", stop: "Stop", forget: "Remove record", noFree: "No free port",
+    worktree: "Worktree", api: "API", none: "none", command: "Command", choosePort: "Port",
+    tokenPrompt: "This devberth needs its access token. Paste it here:", start: "Start",
+    st_running: "running", st_starting: "starting", st_installing: "installing", st_exited: "exited", st_failed: "failed", st_dead: "gone",
+    startGroup: "Start", mine: "you", others: "others", errors: "Problems", showAll: "Show all ports",
+  },
+  ko: {
+    rescan: "다시 찾기", groups: "묶음", apps: "앱", ports: "이 컴퓨터의 포트", folders: "찾을 폴더",
+    follow: "따라가기", noApps: "찾은 앱이 없습니다. 저장소가 들어 있는 폴더를 아래에 추가하세요.",
+    port: "포트", addr: "주소", user: "계정", process: "프로세스", server: "서버",
+    noPorts: "듣고 있는 포트가 없습니다.", add: "추가", addFolder: "절대 경로", remove: "빼기",
+    open: "브라우저에서 열기", log: "로그", stop: "내리기", forget: "기록 지우기", noFree: "빈 포트 없음",
+    worktree: "worktree", api: "API", none: "없음", command: "명령", choosePort: "포트",
+    tokenPrompt: "이 devberth 는 접속 토큰이 필요합니다. 붙여 넣으세요:", start: "띄우기",
+    st_running: "실행 중", st_starting: "시작 중", st_installing: "설치 중", st_exited: "끝남", st_failed: "실패", st_dead: "사라짐",
+    startGroup: "띄우기", mine: "나", others: "다른 사람", errors: "문제", showAll: "모든 포트 보기",
+  },
+};
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch {} },
+};
+let lang = store.get("devberth.lang") || ((navigator.language || "").startsWith("ko") ? "ko" : "en");
+const t = (k) => (DICT[lang] && DICT[lang][k]) || DICT.en[k] || k;
+
+// Token: taken once from #t=..., then remembered by the browser.
+(function () {
+  const m = location.hash.match(/[#&]t=([^&]+)/);
+  if (m) { store.set("devberth.token", decodeURIComponent(m[1])); history.replaceState(null, "", location.pathname); }
+})();
+
+async function api(path, body) {
+  const headers = {};
+  const tok = store.get("devberth.token");
+  if (tok) headers["Authorization"] = "Bearer " + tok;
+  const opt = { headers };
+  if (body !== undefined) { opt.method = "POST"; headers["Content-Type"] = "application/json"; opt.body = JSON.stringify(body); }
+  const r = await fetch(path, opt);
+  if (r.status === 401) {
+    const v = prompt(t("tokenPrompt"));
+    if (v) { store.set("devberth.token", v.trim()); return api(path, body); }
+    throw new Error("token required");
+  }
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || r.statusText);
+  return data;
+}
+
+function h(tag, attrs, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v === undefined || v === null || v === false) continue;
+    if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else if (k === "class") el.className = v;
+    else el.setAttribute(k, v === true ? "" : v);
+  }
+  for (const k of kids.flat()) if (k !== null && k !== undefined && k !== false) el.append(k.nodeType ? k : String(k));
+  return el;
+}
+
+function toast(msg) {
+  const el = document.getElementById("toast");
+  el.textContent = msg; el.classList.add("show");
+  clearTimeout(toast.timer); toast.timer = setTimeout(() => el.classList.remove("show"), 6000);
+}
+
+let state = null;
+const ui = JSON.parse(store.get("devberth.ui") || "{}"); // per-app choices: worktree, toggles, link, port
+const openPanels = new Set();
+function saveUI() { store.set("devberth.ui", JSON.stringify(ui)); }
+function choice(app) { return ui[app] || (ui[app] = {}); }
+
+async function refresh() {
+  try { state = await api("/api/state"); render(); }
+  catch (e) { toast(e.message); }
+}
+
+function render() {
+  document.documentElement.lang = lang;
+  document.querySelectorAll("[data-t]").forEach((el) => (el.textContent = t(el.dataset.t)));
+  document.getElementById("lang").textContent = lang === "ko" ? "EN" : "한국어";
+  document.getElementById("me").textContent = state.me ? `${state.me} · ${state.version}` : state.version;
+  renderGroups(); renderApps(); renderPorts(); renderRoots();
+}
+
+function renderGroups() {
+  const names = Object.keys(state.groups || {});
+  document.getElementById("groupsSec").hidden = names.length === 0;
+  const box = document.getElementById("groups"); box.replaceChildren();
+  for (const g of names.sort()) {
+    box.append(h("button", { onclick: () => run(() => api("/api/up-group", { group: g })), title: state.groups[g].join(", ") }, "▶ " + g));
+  }
+}
+
+function fill(cmd, port) {
+  return cmd.replaceAll("{port}", port || "…").replaceAll("{bind}", state.bind).replaceAll("{host}", location.hostname)
+    .replaceAll("{origins:web:json}", "[…]").replaceAll("{origins:web}", "…");
+}
+
+function apiTargets() {
+  return state.units.filter((u) => u.alive && (state.apps.find((a) => a.name === u.app) || {}).kind === "api");
+}
+
+function renderApps() {
+  const box = document.getElementById("apps"); box.replaceChildren();
+  if (state.errors && state.errors.length) box.append(h("div", { class: "card empty", style: "color:var(--bad);margin-bottom:12px" }, t("errors") + ": " + state.errors.join("\n")));
+  if (!state.apps.length) { box.append(h("div", { class: "card empty" }, t("noApps"))); return; }
+  const byRepo = {};
+  for (const a of state.apps) (byRepo[a.repoRoot] = byRepo[a.repoRoot] || []).push(a);
+  for (const root of Object.keys(byRepo)) {
+    const apps = byRepo[root];
+    const card = h("div", { class: "card", style: "margin-bottom:12px" },
+      h("div", { class: "repo" }, apps[0].repo, h("span", { class: "muted small" }, root)));
+    for (const a of apps) card.append(appRow(a));
+    box.append(card);
+  }
+}
+
+function appRow(a) {
+  const c = choice(a.name);
+  const opts = h("div", { class: "opts" });
+  if (a.worktrees.length > 1) {
+    const sel = h("select", { title: t("worktree"), onchange: (e) => { c.worktree = e.target.value; saveUI(); } },
+      a.worktrees.map((w) => h("option", { value: w.name, selected: c.worktree === w.name }, (w.main ? "★ " : "") + w.name)));
+    opts.append(sel);
+  }
+  for (const tg of Object.keys(a.toggles || {}).sort()) {
+    const on = (c.toggles || []).includes(tg);
+    opts.append(h("label", { title: Object.entries(a.toggles[tg]).map(([k, v]) => `${k}=${v}`).join(" ") },
+      h("input", { type: "checkbox", checked: on, onchange: (e) => {
+        const s = new Set(c.toggles || []); e.target.checked ? s.add(tg) : s.delete(tg); c.toggles = [...s]; saveUI();
+      } }), tg));
+  }
+  if (a.link) {
+    const targets = apiTargets();
+    if (c.link === undefined && a.link.to) {
+      const hit = targets.find((u) => u.app === a.link.to);
+      if (hit) c.link = `${hit.app}:${hit.port}`;
+    }
+    if (c.link && !targets.some((u) => `${u.app}:${u.port}` === c.link)) c.link = undefined;
+    const sel = h("select", { title: a.link.env, onchange: (e) => { c.link = e.target.value; saveUI(); } },
+      h("option", { value: "" }, `${t("api")}: ${t("none")}`),
+      targets.map((u) => h("option", { value: `${u.app}:${u.port}`, selected: c.link === `${u.app}:${u.port}` }, `${t("api")}: ${u.app}:${u.port}`)));
+    opts.append(sel);
+  }
+
+  const free = a.freePorts || [];
+  if (c.port && !free.includes(c.port)) delete c.port;
+  const port = c.port || free[0];
+  const isOpen = openPanels.has(a.name);
+  const panel = h("div", { class: "panel" + (isOpen ? " open" : "") },
+    h("div", { class: "line" }, h("span", { class: "muted small" }, t("choosePort")),
+      h("select", { onchange: (e) => { c.port = +e.target.value; saveUI(); render(); } },
+        free.map((p) => h("option", { value: p, selected: p === port }, p)))),
+    h("div", { class: "line muted small" }, t("command") + " · " + (a.worktrees.find((w) => w.name === c.worktree) || a.worktrees[0]).dir),
+    h("pre", {}, fill(a.cmd, port)));
+
+  const start = h("span", { class: "start" },
+    h("button", { class: "primary", disabled: !port, title: t("start"), onclick: () => up(a, port) }, port ? "▶ " + port : t("noFree")),
+    h("button", { class: "more", title: t("command"), onclick: () => { isOpen ? openPanels.delete(a.name) : openPanels.add(a.name); render(); } }, isOpen ? "▴" : "▾"));
+
+  const pills = h("div", { class: "pills" }, state.units.filter((u) => u.app === a.name).map(pill));
+  return h("div", { class: "row" },
+    h("div", { class: "name" }, h("b", {}, a.name), h("span", { class: "badge" }, a.label),
+      h("div", { class: "muted small" }, a.relDir === "." ? "" : a.relDir)),
+    opts, start, pills, panel);
+}
+
+function pill(u) {
+  const url = `http://${location.hostname}:${u.port}/`;
+  const meta = [u.worktree, (u.toggles || []).join("+"), u.status !== "running" ? t("st_" + u.status) : ""].filter(Boolean).join(" · ");
+  return h("span", { class: "pill " + u.status, title: u.state.error || u.cmd },
+    h("span", { class: "port" }, ":" + u.port),
+    meta ? h("span", { class: "meta" }, meta) : null,
+    u.alive ? h("a", { href: url, target: "_blank", rel: "noopener", title: t("open") }, "↗") : null,
+    h("button", { title: t("log"), onclick: () => openLog(u.id) }, "≡"),
+    h("button", { title: u.alive ? t("stop") : t("forget"), onclick: () => run(() => api("/api/down", { id: u.id })) }, "✕"));
+}
+
+async function up(a, port) {
+  const c = choice(a.name);
+  const body = { app: a.name, port, worktree: c.worktree || "", toggles: c.toggles || [] };
+  if (a.link && c.link) { const [to, p] = c.link.split(":"); body.linkTo = to; body.linkPort = +p; }
+  delete c.port; saveUI();
+  await run(async () => { const u = await api("/api/up", body); openLog(u.id); });
+}
+
+let busy = false;
+async function run(fn) {
+  if (busy) return; // one action at a time: no double starts from double clicks
+  busy = true; document.body.style.cursor = "progress";
+  try { await fn(); } catch (e) { toast(e.message); }
+  busy = false; document.body.style.cursor = "";
+  refresh();
+}
+
+function renderPorts() {
+  const box = document.getElementById("ports"); box.replaceChildren();
+  const all = store.get("devberth.allPorts") === "1";
+  const rows = all ? state.ports : state.ports.filter((p) => p.mine);
+  box.append(h("div", { class: "roots small" }, h("label", {},
+    h("input", { type: "checkbox", checked: all, onchange: (e) => { store.set("devberth.allPorts", e.target.checked ? "1" : "0"); renderPorts(); } }),
+    ` ${t("showAll")} (${state.ports.length})`)));
+  if (!rows.length) { box.append(h("div", { class: "empty" }, t("noPorts"))); return; }
+  box.append(h("table", {},
+    h("thead", {}, h("tr", {}, [t("port"), t("addr"), t("user"), t("process"), t("server")].map((x) => h("th", {}, x)))),
+    h("tbody", {}, rows.map((p) => h("tr", { class: p.mine ? "" : "other" },
+      h("td", {}, p.mine ? h("a", { href: `http://${location.hostname}:${p.port}/`, target: "_blank", rel: "noopener" }, p.port) : p.port),
+      h("td", {}, p.addr), h("td", {}, p.user || "?"),
+      h("td", {}, p.mine ? `${p.name || ""}${p.pid ? " (" + p.pid + ")" : ""}` : ""),
+      h("td", {}, p.unit || ""))))));
+}
+
+function renderRoots() {
+  const box = document.getElementById("roots"); box.replaceChildren();
+  const wrap = h("div", { class: "roots" });
+  for (const r of state.roots) wrap.append(h("span", { class: "root" }, h("code", {}, r),
+    h("button", { class: "ghost", title: t("remove"), onclick: () => run(() => api("/api/roots", { remove: r })) }, "✕")));
+  const input = h("input", { type: "text", placeholder: t("addFolder"), size: 32 });
+  const add = () => input.value.trim() && run(() => api("/api/roots", { add: input.value.trim() }));
+  input.addEventListener("keydown", (e) => e.key === "Enter" && add());
+  wrap.append(input, h("button", { onclick: add }, t("add")));
+  box.append(wrap);
+}
+
+// Log drawer
+const log = { id: null, offset: -1, timer: null };
+function openLog(id) {
+  log.id = id; log.offset = -1;
+  document.getElementById("logText").textContent = "";
+  document.getElementById("logTitle").textContent = id;
+  document.getElementById("logs").classList.add("open");
+  clearInterval(log.timer); pollLog(); log.timer = setInterval(pollLog, 1000);
+}
+async function pollLog() {
+  if (!log.id) return;
+  try {
+    const r = await api(`/api/logs?id=${encodeURIComponent(log.id)}&offset=${log.offset}`);
+    const pre = document.getElementById("logText");
+    if (r.offset < log.offset) pre.textContent = "";
+    if (r.text) pre.append(r.text.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, ""));
+    log.offset = r.offset;
+    document.getElementById("logStatus").textContent = t("st_" + r.status);
+    if (document.getElementById("logFollow").checked) pre.scrollTop = pre.scrollHeight;
+  } catch (e) { document.getElementById("logStatus").textContent = e.message; clearInterval(log.timer); }
+}
+document.getElementById("logClose").onclick = () => { clearInterval(log.timer); log.id = null; document.getElementById("logs").classList.remove("open"); };
+document.getElementById("rescan").onclick = () => run(() => api("/api/rescan", {}));
+document.getElementById("lang").onclick = () => { lang = lang === "ko" ? "en" : "ko"; store.set("devberth.lang", lang); render(); };
+
+refresh();
+setInterval(() => { if (!document.hidden && !document.querySelector("select:focus, input:focus")) refresh(); }, 3000);
+</script>
+</body>
+</html>
