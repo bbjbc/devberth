@@ -57,7 +57,9 @@
 
 ## 시작하기
 
-> 아직 배포용 실행 파일은 없습니다. 먼저 [소스 빌드](#소스-빌드)를 따라 빌드해 주세요.
+[최신 릴리스](https://github.com/bbjbc/devberth/releases/latest)에서 내 OS에 맞는 압축 파일을 받아 풀고,
+`devberth`(Windows는 `devberth.exe`)를 `PATH`에 있는 폴더에 넣으세요.
+macOS용 파일은 아직 테스트하지 못해서 올리지 않았습니다. Mac에서는 [소스 빌드](#소스-빌드)로 설치해 주세요.
 
 저장소가 모여 있는 폴더를 등록한 뒤 웹 화면(http://127.0.0.1:5190)을 엽니다.
 
@@ -236,7 +238,7 @@ make test                    # Go 테스트, 타입 검사, Biome 린트
 
 - [x] 레시피로 앱 찾기, worktree, 실행·종료, 로그, 포트 현황, 웹 화면(영어/한국어)
 - [ ] macOS 검증 (코드는 지원하지만 아직 실제로 테스트하지 못했습니다)
-- [ ] 배포용 실행 파일(GoReleaser), Homebrew, winget, Scoop
+- [ ] 릴리스 자동화(GoReleaser), Homebrew, winget, Scoop
 - [ ] `devberth service install`: 로그인할 때 자동 실행 (systemd, launchd, 작업 스케줄러)
 - [ ] 직접 띄운 서버를 devberth로 가져오기
 - [ ] 레시피 추가: Django, Flask, Rails, SvelteKit, Nuxt, Remix, Angular, Go(air), Spring Boot

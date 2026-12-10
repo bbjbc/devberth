@@ -60,7 +60,9 @@ It is one binary with a small web screen and a CLI, for your laptop or a server 
 
 ## Quick start
 
-> There are no prebuilt releases yet. Build from source first — see [Building from source](#building-from-source).
+Download the archive for your platform from the [latest release](https://github.com/bbjbc/devberth/releases/latest),
+unpack it and put `devberth` (`devberth.exe` on Windows) somewhere on your `PATH`.
+There is no macOS build yet because it has not been tested — on a Mac, [build from source](#building-from-source).
 
 Tell devberth where your repositories live, then open the web screen at http://127.0.0.1:5190.
 
@@ -239,7 +241,7 @@ make test                    # Go tests, TypeScript check and Biome lint
 
 - [x] Detection recipes, worktrees, start/stop, logs, port map, web screen (English/Korean)
 - [ ] Verify on macOS (the code supports it, but it has not been tested yet)
-- [ ] Prebuilt binaries (GoReleaser), Homebrew, winget, Scoop
+- [ ] Automated releases (GoReleaser), Homebrew, winget, Scoop
 - [ ] `devberth service install` — start at login (systemd, launchd, Task Scheduler)
 - [ ] Import servers you started by hand
 - [ ] More recipes: Django, Flask, Rails, SvelteKit, Nuxt, Remix, Angular, Go (air), Spring Boot
