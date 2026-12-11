@@ -153,3 +153,37 @@ func keys(m map[string]*App) []string {
 	}
 	return out
 }
+
+func TestFastAPIDependencies(t *testing.T) {
+	cases := []struct {
+		name  string
+		files map[string]string // relative to the repo root
+		want  string
+	}{
+		{"nothing", nil, ""},
+		{"requirements only", map[string]string{"api/requirements.txt": "fastapi\n"}, " --with-requirements requirements.txt"},
+		{"pyproject project", map[string]string{"api/pyproject.toml": "[project]\nname = \"api\"\n", "api/requirements.txt": "fastapi\n"}, ""},
+		{"pyproject in a parent", map[string]string{"pyproject.toml": "[project]\nname = \"mono\"\n", "api/requirements.txt": "x\n"}, " --with-requirements requirements.txt"},
+		{"uv workspace root", map[string]string{"pyproject.toml": "[tool.uv.workspace]\nmembers = [\"api\"]\n"}, ""},
+		{"tool-only pyproject", map[string]string{"api/pyproject.toml": "[tool.ruff]\nline-length = 100\n", "api/requirements.txt": "fastapi\n"}, " --with-requirements requirements.txt"},
+		{"requirements in a parent", map[string]string{"requirements.txt": "fastapi\n"}, " --with-requirements ../requirements.txt"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			root := filepath.Join(t.TempDir(), "repo")
+			write(t, filepath.Join(root, ".git", "HEAD"), "ref: refs/heads/main\n")
+			write(t, filepath.Join(root, "api", "main.py"), "from fastapi import FastAPI\napp = FastAPI()\n")
+			for f, c := range tc.files {
+				write(t, filepath.Join(root, filepath.FromSlash(f)), c)
+			}
+			api := scan(t, root).Find("api")
+			if api == nil {
+				t.Fatal("api not detected")
+			}
+			want := "uv run" + tc.want + " python -m uvicorn main:app --host {bind} --port {port} --reload"
+			if api.Cmd != want {
+				t.Fatalf("cmd:\n got %q\nwant %q", api.Cmd, want)
+			}
+		})
+	}
+}

@@ -107,6 +107,7 @@ devberth down shop-web            # 종료
 - 잠금 파일을 보고 `pnpm`, `yarn`, `bun`, `npm` 중 맞는 패키지 매니저를 씁니다. 모노레포 루트에 있는 잠금 파일도 인식합니다.
 - `node_modules`가 없으면 패키지를 먼저 설치하고 실행합니다.
 - `uv`로 실행할 Python 버전은 `Dockerfile`을 보고 정합니다. `.python-version` 파일이 있으면 그 버전을 씁니다.
+- FastAPI 앱에 `pyproject.toml`이 없고 `requirements.txt`만 있으면, `uv`가 그 패키지를 설치하고 실행합니다.
 - `turbo`, `concurrently`처럼 여러 앱을 한꺼번에 띄우는 스크립트나, `tsup --watch` 같은 라이브러리 빌드 스크립트는 앱으로 치지 않습니다.
 - `.env`에 `VITE_API_URL` 같은 변수가 있으면, 카드에 API를 고르는 칸이 생깁니다.
 

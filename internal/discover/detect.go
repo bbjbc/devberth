@@ -99,6 +99,7 @@ func detect(dir, stopAt string, set *recipes.Set) []candidate {
 		vars := map[string]string{
 			"module":      moduleName(file),
 			"python_flag": "",
+			"python_deps": "",
 		}
 		usesNode := strings.Contains(r.Run, "{pm}") || strings.Contains(r.Run, "{run:") || strings.Contains(r.Install, "{pm}")
 		pm := "npm"
@@ -109,6 +110,9 @@ func detect(dir, stopAt string, set *recipes.Set) []candidate {
 			if v := pythonVersion(dir, stopAt, r.PythonFrom); v != "" {
 				vars["python_flag"] = " --python " + v
 			}
+		}
+		if strings.Contains(r.Run, "{python_deps}") || strings.Contains(r.Install, "{python_deps}") {
+			vars["python_deps"] = pythonDeps(dir, stopAt)
 		}
 		expand := func(s string) string { return expandDetect(s, pm, vars) }
 		c.Cmd = expand(r.Run)
@@ -147,7 +151,7 @@ func moduleName(file string) string {
 
 var runRe = regexp.MustCompile(`\{run:([A-Za-z0-9:_.\-]+)\}`)
 
-// expandDetect fills the placeholders known at scan time: {pm}, {run:script}, {module}, {python_flag}.
+// expandDetect fills the placeholders known at scan time: {pm}, {run:script}, {module}, {python_flag}, {python_deps}.
 // Launch-time placeholders such as {port} are left alone.
 func expandDetect(s, pm string, vars map[string]string) string {
 	s = runRe.ReplaceAllStringFunc(s, func(m string) string {
@@ -222,6 +226,36 @@ func pythonVersion(dir, stopAt, from string) string {
 		return false
 	})
 	return v
+}
+
+var pyProjectRe = regexp.MustCompile(`(?m)^\s*\[(project|tool\.uv\.workspace)\]`)
+
+// pythonDeps tells uv where the app's dependencies are.
+// The nearest pyproject.toml (one uv treats as a project) needs nothing: uv finds and installs it.
+// Without one, the nearest requirements.txt is passed as --with-requirements, so the app does not
+// start against whatever happens to be installed system-wide.
+func pythonDeps(dir, stopAt string) string {
+	out := ""
+	walkUp(dir, stopAt, func(p string) bool {
+		if b, err := os.ReadFile(filepath.Join(p, "pyproject.toml")); err == nil && pyProjectRe.Match(b) {
+			return true
+		}
+		req := filepath.Join(p, "requirements.txt")
+		if st, err := os.Stat(req); err == nil && st.Mode().IsRegular() {
+			rel, err := filepath.Rel(dir, req)
+			if err != nil {
+				return true
+			}
+			rel = filepath.ToSlash(rel)
+			if strings.ContainsAny(rel, " \t") {
+				rel = `"` + rel + `"`
+			}
+			out = " --with-requirements " + rel
+			return true
+		}
+		return false
+	})
+	return out
 }
 
 // walkUp calls fn for dir and each parent up to and including stopAt, until fn returns true.

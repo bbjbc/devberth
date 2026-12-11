@@ -4,7 +4,7 @@ kind: api
 match:
   file: [app/main.py, src/app/main.py, main.py]
   contains: 'FastAPI\('
-run: "uv run{python_flag} python -m uvicorn {module}:app --host {bind} --port {port} --reload"
+run: "uv run{python_flag}{python_deps} python -m uvicorn {module}:app --host {bind} --port {port} --reload"
 ports: [8000, 8009]
 python_from: Dockerfile
 toggles_from_code:

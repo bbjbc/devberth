@@ -110,6 +110,7 @@ Along the way devberth also:
 - picks `pnpm`, `yarn`, `bun` or `npm` from the lock file (monorepo lock files count);
 - runs the install step first when `node_modules` is missing;
 - reads the Python version for `uv` from your `Dockerfile` (unless `.python-version` exists);
+- installs a FastAPI app's `requirements.txt` through `uv` when there is no `pyproject.toml` for it;
 - skips scripts that start several apps at once or only watch-build a library
   (`turbo`, `concurrently`, `tsup --watch`, …);
 - offers an API link when a `.env` file has a variable like `VITE_API_URL`.
