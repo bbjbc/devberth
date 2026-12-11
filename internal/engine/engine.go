@@ -26,10 +26,16 @@ type Engine struct {
 	settings *config.Settings
 	recipes  *recipes.Set
 	scan     *discover.Result
+	// fileHost and filePort are what config.json said at start. Host and port belong to the
+	// listener that is already open, so a reload never changes them; it only tells the user.
+	fileHost string
+	filePort int
+	stamp    string // config files as of the last load; a change triggers a reload
 }
 
 // New loads settings and recipes. It does not scan yet.
 func New() (*Engine, error) {
+	stamp := configStamp()
 	s, err := config.LoadSettings()
 	if err != nil {
 		return nil, err
@@ -38,30 +44,87 @@ func New() (*Engine, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Engine{settings: s, recipes: set}, nil
+	return &Engine{settings: s, recipes: set, fileHost: s.Host, filePort: s.Port, stamp: stamp}, nil
 }
 
 // Settings returns the loaded personal settings.
-func (e *Engine) Settings() *config.Settings { return e.settings }
+func (e *Engine) Settings() *config.Settings {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.settings
+}
 
-// Rescan walks the roots again.
+// Rescan reads the settings and user recipes again, then walks the roots.
+// When a file cannot be read, the last good values stay in use and the error is reported.
 func (e *Engine) Rescan() *discover.Result {
-	res := discover.Scan(e.recipes, e.settings)
+	stamp := configStamp()
+	set, settings, notes := e.reload()
+	res := discover.Scan(set, settings)
+	res.Errors = append(notes, res.Errors...)
 	e.mu.Lock()
 	e.scan = res
+	e.stamp = stamp
 	e.mu.Unlock()
 	return res
 }
 
-// Scan returns the latest scan, scanning first if needed.
+// reload swaps in freshly read settings and recipes, keeping the old ones on error.
+func (e *Engine) reload() (*recipes.Set, *config.Settings, []string) {
+	var notes []string
+	fresh, err := config.LoadSettings()
+	if err != nil {
+		notes = append(notes, err.Error()+" (still using the last settings that loaded)")
+	}
+	set, rerr := recipes.Load(config.UserRecipesDir())
+	if rerr != nil {
+		notes = append(notes, rerr.Error()+" (still using the last recipes that loaded)")
+	}
+
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if fresh != nil {
+		cur := e.settings
+		// Report a host or port edited since start, unless it is what is already in effect
+		// (for example after serve --port, or after devberth saved the settings itself).
+		if (fresh.Host != cur.Host || fresh.Port != cur.Port) && (fresh.Host != e.fileHost || fresh.Port != e.filePort) {
+			notes = append(notes, fmt.Sprintf("%s: host/port changed to %s; restart devberth to apply (it still serves on %s)",
+				config.SettingsPath(), net.JoinHostPort(fresh.Host, strconv.Itoa(fresh.Port)), net.JoinHostPort(cur.Host, strconv.Itoa(cur.Port))))
+		}
+		fresh.Host, fresh.Port = cur.Host, cur.Port
+		e.settings = fresh
+	}
+	if rerr == nil {
+		e.recipes = set
+	}
+	return e.recipes, e.settings, notes
+}
+
+// Scan returns the latest scan. It scans again first if there is none yet,
+// or if the settings file or the user recipes changed since they were read.
 func (e *Engine) Scan() *discover.Result {
 	e.mu.Lock()
-	res := e.scan
+	res, stale := e.scan, e.stamp != configStamp()
 	e.mu.Unlock()
-	if res == nil {
+	if res == nil || stale {
 		return e.Rescan()
 	}
 	return res
+}
+
+// configStamp summarises the settings file and the user recipes folder (names, sizes, times),
+// so a change can be noticed without reading them.
+func configStamp() string {
+	var b strings.Builder
+	if st, err := os.Stat(config.SettingsPath()); err == nil {
+		fmt.Fprintf(&b, "%d/%d;", st.Size(), st.ModTime().UnixNano())
+	}
+	entries, _ := os.ReadDir(config.UserRecipesDir())
+	for _, en := range entries {
+		if info, err := en.Info(); err == nil {
+			fmt.Fprintf(&b, "%s/%d/%d;", en.Name(), info.Size(), info.ModTime().UnixNano())
+		}
+	}
+	return b.String()
 }
 
 // UpOptions says what to start.
@@ -95,7 +158,7 @@ func (e *Engine) Plan(o UpOptions) (*supervisor.Spec, error) {
 	if err != nil {
 		return nil, err
 	}
-	if !config.Within(wt.Dir, e.settings.Roots) {
+	if !config.Within(wt.Dir, e.Settings().Roots) {
 		return nil, fmt.Errorf("%s is outside the scanned folders", wt.Dir)
 	}
 	listeners, _ := procinfo.Listeners()
@@ -235,7 +298,7 @@ func FreePorts(app *discover.App, listeners []procinfo.Listener, units []*superv
 
 // Bind is the address dev servers listen on: loopback unless devberth itself is exposed.
 func (e *Engine) Bind() string {
-	if isLoopback(e.settings.Host) {
+	if isLoopback(e.Settings().Host) {
 		return "127.0.0.1"
 	}
 	return "0.0.0.0"
@@ -243,11 +306,12 @@ func (e *Engine) Bind() string {
 
 // PublicHost is the host name to put in links when no browser request tells us better.
 func (e *Engine) PublicHost() string {
-	if isLoopback(e.settings.Host) {
+	host := e.Settings().Host
+	if isLoopback(host) {
 		return "localhost"
 	}
-	if e.settings.Host != "0.0.0.0" && e.settings.Host != "::" {
-		return e.settings.Host
+	if host != "0.0.0.0" && host != "::" {
+		return host
 	}
 	if h, err := os.Hostname(); err == nil {
 		return h

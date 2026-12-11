@@ -182,7 +182,8 @@ Placeholders: `{port}`, `{host}`, `{bind}`, `{origins:web}` (comma-separated web
 **Layering** (later wins): auto-detection → repository `devberth.json` → personal settings.
 
 Personal settings live in `config.json` in the settings folder (`roots`, `host`, `port`, `depth`, and
-the same `apps` / `groups` overrides):
+the same `apps` / `groups` overrides). Edits to it and to your own recipes take effect on the next scan,
+without restarting; only `host` and `port` need a restart:
 
 | OS            | Settings                                   | Run records and logs                       |
 |---------------|--------------------------------------------|--------------------------------------------|
