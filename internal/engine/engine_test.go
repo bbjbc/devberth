@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"net"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -102,5 +103,45 @@ func TestFlagOverrideIsNotReportedAsAChange(t *testing.T) {
 	}
 	if e.Settings().Port != 6200 {
 		t.Fatalf("port %d", e.Settings().Port)
+	}
+}
+
+func TestPublicHost(t *testing.T) {
+	defer func(f func() string) { lanIPv4 = f }(lanIPv4)
+	lan := "192.168.10.20"
+	lanIPv4 = func() string { return lan }
+	cases := []struct {
+		name, host, public, lan, want string
+	}{
+		{"loopback", "127.0.0.1", "", lan, "localhost"},
+		{"one address", "10.0.0.5", "", lan, "10.0.0.5"},
+		{"all addresses uses the LAN address", "0.0.0.0", "", lan, lan},
+		{"public_host wins", "0.0.0.0", "dev.example.internal", lan, "dev.example.internal"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			lan = tc.lan
+			e := &Engine{settings: &config.Settings{Host: tc.host, PublicHost: tc.public}}
+			if got := e.PublicHost(); got != tc.want {
+				t.Fatalf("got %q, want %q", got, tc.want)
+			}
+		})
+	}
+
+	// Without a LAN address it falls back to the machine name.
+	lan = ""
+	e := &Engine{settings: &config.Settings{Host: "0.0.0.0"}}
+	if h, _ := os.Hostname(); h != "" && e.PublicHost() != h {
+		t.Fatalf("got %q, want hostname %q", e.PublicHost(), h)
+	}
+}
+
+func TestLANIPv4IsUsable(t *testing.T) {
+	ip := net.ParseIP(lanIPv4())
+	if ip == nil {
+		t.Skip("no network address on this machine")
+	}
+	if ip.To4() == nil || ip.IsLoopback() || ip.IsUnspecified() {
+		t.Fatalf("unusable address %s", ip)
 	}
 }

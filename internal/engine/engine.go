@@ -304,19 +304,67 @@ func (e *Engine) Bind() string {
 	return "0.0.0.0"
 }
 
-// PublicHost is the host name to put in links when no browser request tells us better.
+// PublicHost is the host name to put in links when no browser request tells us better:
+// the public_host setting, else the address devberth listens on, else (listening on all
+// addresses) this machine's LAN address. The machine name comes last, because other
+// computers often cannot resolve it.
 func (e *Engine) PublicHost() string {
-	host := e.Settings().Host
-	if isLoopback(host) {
+	s := e.Settings()
+	if s.PublicHost != "" {
+		return s.PublicHost
+	}
+	if isLoopback(s.Host) {
 		return "localhost"
 	}
-	if host != "0.0.0.0" && host != "::" {
-		return host
+	if s.Host != "0.0.0.0" && s.Host != "::" {
+		return s.Host
+	}
+	if ip := lanIPv4(); ip != "" {
+		return ip
 	}
 	if h, err := os.Hostname(); err == nil {
 		return h
 	}
 	return "localhost"
+}
+
+// lanIPv4 returns this machine's IPv4 address on the local network, or "".
+// A variable so tests can replace it.
+var lanIPv4 = func() string {
+	// The address the default route leaves from. Connecting a UDP socket sends nothing;
+	// it only asks the routing table (192.0.2.1 is a documentation address).
+	if c, err := net.Dial("udp4", "192.0.2.1:9"); err == nil {
+		ip := c.LocalAddr().(*net.UDPAddr).IP
+		c.Close()
+		if ip.To4() != nil && !ip.IsLoopback() && !ip.IsUnspecified() {
+			return ip.String()
+		}
+	}
+	// No default route: the first private address on an interface that is up,
+	// skipping container and VM bridges that other computers cannot reach.
+	ifaces, _ := net.Interfaces()
+	for _, ifc := range ifaces {
+		if ifc.Flags&net.FlagUp == 0 || ifc.Flags&net.FlagLoopback != 0 || virtualInterface(ifc.Name) {
+			continue
+		}
+		addrs, _ := ifc.Addrs()
+		for _, a := range addrs {
+			if n, ok := a.(*net.IPNet); ok && n.IP.To4() != nil && n.IP.IsPrivate() {
+				return n.IP.String()
+			}
+		}
+	}
+	return ""
+}
+
+func virtualInterface(name string) bool {
+	n := strings.ToLower(name)
+	for _, p := range []string{"docker", "br-", "veth", "virbr", "cni", "flannel", "podman", "vethernet", "vmnet", "vboxnet"} {
+		if strings.HasPrefix(n, p) {
+			return true
+		}
+	}
+	return false
 }
 
 func isLoopback(h string) bool {

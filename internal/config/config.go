@@ -57,6 +57,9 @@ type Settings struct {
 	Depth  int                    `json:"depth,omitempty"`
 	Apps   map[string]AppOverride `json:"apps,omitempty"`
 	Groups map[string][]string    `json:"groups,omitempty"`
+	// PublicHost is the host name other machines reach this one by. It fills {host} in links
+	// and CORS origins when a server is started without a browser request (CLI, agents).
+	PublicHost string `json:"public_host,omitempty"`
 }
 
 // SettingsPath is the personal settings file location.

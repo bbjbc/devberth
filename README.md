@@ -183,7 +183,8 @@ Placeholders: `{port}`, `{host}`, `{bind}`, `{origins:web}` (comma-separated web
 
 Personal settings live in `config.json` in the settings folder (`roots`, `host`, `port`, `depth`, and
 the same `apps` / `groups` overrides). Edits to it and to your own recipes take effect on the next scan,
-without restarting; only `host` and `port` need a restart:
+without restarting; only `host` and `port` need a restart. With `--host 0.0.0.0`, apps started from the
+CLI link to this machine's LAN address; set `public_host` to use another name:
 
 | OS            | Settings                                   | Run records and logs                       |
 |---------------|--------------------------------------------|--------------------------------------------|
