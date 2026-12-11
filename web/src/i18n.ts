@@ -48,6 +48,9 @@ const en = {
   exited: "exited",
   failed: "failed",
   dead: "gone",
+  "no-port": "port not open",
+  noPortHint:
+    "The process is running, but nothing listens on its port. Check the log.",
   problems: "Problems",
   worktree: "Worktree",
   language: "한국어",
@@ -115,6 +118,9 @@ const ko: typeof en = {
   exited: "종료됨",
   failed: "실패",
   dead: "비정상 종료",
+  "no-port": "포트 안 열림",
+  noPortHint:
+    "프로세스는 살아 있지만 포트를 듣고 있지 않습니다. 로그를 확인하세요.",
   problems: "오류",
   worktree: "worktree",
   language: "English",

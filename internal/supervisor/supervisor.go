@@ -41,7 +41,14 @@ const (
 	StatusExited     = "exited"
 	StatusFailed     = "failed"
 	StatusDead       = "dead" // the helper vanished without writing an exit status
+	// StatusNoPort: the process is alive but its port has stayed closed past PortGrace,
+	// e.g. a reloader whose server child crashed on import. Set only by CheckPorts.
+	StatusNoPort = "no-port"
 )
+
+// PortGrace is how long a freshly started server may run before its port is expected to be open.
+// Until then a closed port shows as starting, so slow starters are not flagged.
+var PortGrace = 30 * time.Second
 
 // Spec is what to run. It is written once by devberth when the server starts.
 type Spec struct {
@@ -257,6 +264,30 @@ func Get(id string) (*Unit, error) {
 		u.Status = StatusDead
 	}
 	return u, nil
+}
+
+// CheckPorts refines the status of running units with what is actually listening:
+// a running unit whose port is closed shows as starting during PortGrace, then as no-port.
+// listeners must be a complete port table (procinfo.Listeners); skip the call when it failed.
+func CheckPorts(units []*Unit, listeners []procinfo.Listener) {
+	open := make(map[int]bool, len(listeners))
+	for _, l := range listeners {
+		open[l.Port] = true
+	}
+	for _, u := range units {
+		if !u.Alive || u.Status != StatusRunning || open[u.Port] {
+			continue
+		}
+		since := u.State.Started
+		if since.IsZero() {
+			since = u.Created
+		}
+		if time.Since(since) < PortGrace {
+			u.Status = StatusStarting
+		} else {
+			u.Status = StatusNoPort
+		}
+	}
 }
 
 // List returns every recorded unit, alive or not.

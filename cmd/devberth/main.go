@@ -210,6 +210,9 @@ func cmdLs(args []string) error {
 	}
 	res := eng.Rescan()
 	units, _ := supervisor.List()
+	if ls, err := procinfo.Listeners(); err == nil {
+		supervisor.CheckPorts(units, ls)
+	}
 	if *asJSON {
 		return printJSON(map[string]any{"apps": res.Apps, "units": units, "groups": res.Groups, "errors": res.Errors})
 	}
@@ -261,6 +264,9 @@ func printUnits(units []*supervisor.Unit) {
 		status := u.Status
 		if u.State.Error != "" && !u.Alive {
 			status += " (" + u.State.Error + ")"
+		}
+		if u.Status == supervisor.StatusNoPort {
+			status += fmt.Sprintf(" (nothing listens on %d; see the log)", u.Port)
 		}
 		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\thttp://localhost:%d/\n", u.ID, status, u.Worktree, since, u.Port)
 	}

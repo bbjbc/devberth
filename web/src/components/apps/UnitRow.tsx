@@ -22,6 +22,7 @@ export function UnitRow({
   const actions = useActions();
   const stopping = actions.pending(`down:${u.id}`);
   const failed = u.status === "failed" || u.status === "dead";
+  const noPort = u.status === "no-port";
   const extra = [showWorktree ? u.worktree : "", ...(u.toggles ?? [])]
     .filter(Boolean)
     .join(" · ");
@@ -43,7 +44,7 @@ export function UnitRow({
         type="button"
         className="flex min-w-0 flex-1 items-center gap-2 text-left"
         onClick={() => actions.openLog(u.id)}
-        title={u.state.error || u.cmd}
+        title={noPort ? t.noPortHint : u.state.error || u.cmd}
       >
         <StatusDot status={u.status} />
         <span className="font-mono text-xs font-medium tabular-nums">
@@ -58,7 +59,11 @@ export function UnitRow({
           <span
             className={cn(
               "text-xs",
-              failed ? "text-destructive" : "text-muted-foreground",
+              failed
+                ? "text-destructive"
+                : noPort
+                  ? "text-warning"
+                  : "text-muted-foreground",
             )}
           >
             {t[u.status]}

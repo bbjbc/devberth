@@ -354,3 +354,71 @@ func TestIDIsFileSafe(t *testing.T) {
 		t.Fatalf("ID = %q", got)
 	}
 }
+
+func TestCheckPorts(t *testing.T) {
+	old := time.Now().Add(-time.Hour)
+	unit := func(port int, alive bool, status string, started time.Time) *Unit {
+		return &Unit{Spec: Spec{Port: port, Created: started}, Alive: alive, Status: status, State: State{Started: started}}
+	}
+	cases := []struct {
+		name string
+		u    *Unit
+		want string
+	}{
+		{"port open", unit(8000, true, StatusRunning, old), StatusRunning},
+		{"closed, just started", unit(8001, true, StatusRunning, time.Now()), StatusStarting},
+		{"closed past the grace period", unit(8001, true, StatusRunning, old), StatusNoPort},
+		{"no start time falls back to created", &Unit{Spec: Spec{Port: 8001, Created: old}, Alive: true, Status: StatusRunning}, StatusNoPort},
+		{"installing is left alone", unit(8001, true, StatusInstalling, old), StatusInstalling},
+		{"failed is left alone", unit(8001, false, StatusFailed, old), StatusFailed},
+		{"dead is left alone", unit(8001, false, StatusDead, old), StatusDead},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			CheckPorts([]*Unit{tc.u}, []procinfo.Listener{{Port: 8000}})
+			if tc.u.Status != tc.want {
+				t.Fatalf("status %q, want %q", tc.u.Status, tc.want)
+			}
+		})
+	}
+}
+
+// A process that stays alive but never listens (like uvicorn's reloader after its
+// server child crashed) must not be reported as running.
+func TestAliveButNotListeningIsNoPort(t *testing.T) {
+	defer func(g time.Duration) { PortGrace = g }(PortGrace)
+	PortGrace = 500 * time.Millisecond
+
+	port := freePort(t)
+	u, err := Start(Spec{App: "silent", Worktree: "main", Dir: t.TempDir(), Port: port, Cmd: cmdLine(t, "_fakechild")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = Stop(u.ID) })
+	waitFor(t, "helper status running", 10*time.Second, func() bool { return status(u.ID) == StatusRunning })
+
+	checked := func() string {
+		got, err := Get(u.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ls, err := procinfo.Listeners()
+		if err != nil {
+			t.Fatal(err)
+		}
+		CheckPorts([]*Unit{got}, ls)
+		if !got.Alive {
+			t.Fatal("process should still be alive")
+		}
+		return got.Status
+	}
+	waitFor(t, "status no-port", 10*time.Second, func() bool { return checked() == StatusNoPort })
+
+	// Once something listens on the port, it reads as running again.
+	ln, err := net.Listen("tcp", "127.0.0.1:"+strconv.Itoa(port))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	waitFor(t, "status running", 10*time.Second, func() bool { return checked() == StatusRunning })
+}

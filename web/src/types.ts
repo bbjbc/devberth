@@ -4,7 +4,8 @@ export type Status =
   | "running"
   | "exited"
   | "failed"
-  | "dead";
+  | "dead"
+  | "no-port";
 
 export interface Link {
   env: string;

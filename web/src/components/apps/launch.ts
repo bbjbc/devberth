@@ -5,6 +5,7 @@ import type { Pref } from "./prefs";
 /** The card's dot: the most important state among its servers. */
 export function appStatus(units: Unit[]): string {
   if (units.some((u) => u.alive && u.status === "running")) return "running";
+  if (units.some((u) => u.alive && u.status === "no-port")) return "no-port";
   if (units.some((u) => u.alive)) return "starting";
   if (units.some((u) => u.status === "failed" || u.status === "dead")) {
     return "failed";

@@ -206,6 +206,8 @@ func (s *Server) handleState(w http.ResponseWriter, _ *http.Request) {
 	}
 	if err != nil {
 		v.Errors = append(v.Errors, "port list: "+err.Error())
+	} else {
+		supervisor.CheckPorts(units, listeners)
 	}
 	for _, a := range res.Apps {
 		v.Apps = append(v.Apps, appView{App: a, FreePorts: engine.FreePorts(a, listeners, units)})
