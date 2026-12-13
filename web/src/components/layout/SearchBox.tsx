@@ -27,7 +27,7 @@ export function SearchBox({ value, onChange, placeholder }: Props) {
   }, []);
 
   return (
-    <div className="relative mr-1 hidden sm:block">
+    <div className="relative min-w-0 flex-1 sm:ml-auto sm:flex-none">
       <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
       <Input
         ref={input}
@@ -39,7 +39,7 @@ export function SearchBox({ value, onChange, placeholder }: Props) {
           e.currentTarget.blur();
         }}
         placeholder={placeholder}
-        className="h-8 w-56 pr-8 pl-8"
+        className="h-8 w-full pr-8 pl-8 sm:w-40 md:w-56"
         spellCheck={false}
       />
       {value ? (
@@ -52,7 +52,7 @@ export function SearchBox({ value, onChange, placeholder }: Props) {
           <X className="size-3.5" />
         </button>
       ) : (
-        <kbd className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 rounded border bg-muted px-1.5 font-mono text-[10px] text-muted-foreground">
+        <kbd className="pointer-events-none absolute top-1/2 right-2 hidden -translate-y-1/2 rounded border sm:block bg-muted px-1.5 font-mono text-[10px] text-muted-foreground">
           /
         </kbd>
       )}

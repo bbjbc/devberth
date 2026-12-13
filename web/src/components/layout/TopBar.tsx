@@ -42,38 +42,42 @@ export function TopBar({
 
   return (
     <header className="sticky top-0 z-30 border-b bg-background/80 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-      <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4">
+      {/* Phones: logo and buttons on the first row, tabs and search on the second.
+          Wider screens: everything on one row, buttons last. */}
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2 sm:h-14 sm:flex-nowrap sm:py-0">
         <div className="flex shrink-0 items-center">
           <Logo />
         </div>
 
-        <Tabs
-          value={tab}
-          onValueChange={(v) => onTab(v as Tab)}
-          className="ml-2"
-        >
-          <TabsList>
-            <TabsTrigger value="apps" className="px-3">
-              {t.apps}
-              {running > 0 && (
-                <span className="ml-1 rounded-full bg-success/15 px-1.5 text-[11px] font-medium text-success tabular-nums">
-                  {running}
-                </span>
-              )}
-            </TabsTrigger>
-            <TabsTrigger value="ports" className="px-3">
-              {t.ports}
-            </TabsTrigger>
-          </TabsList>
-        </Tabs>
+        <div className="order-last flex w-full min-w-0 items-center gap-3 sm:order-none sm:w-auto sm:flex-1">
+          <Tabs
+            value={tab}
+            onValueChange={(v) => onTab(v as Tab)}
+            className="shrink-0 sm:ml-2"
+          >
+            <TabsList>
+              <TabsTrigger value="apps" className="px-3">
+                {t.apps}
+                {running > 0 && (
+                  <span className="ml-1 rounded-full bg-success/15 px-1.5 text-[11px] font-medium text-success tabular-nums">
+                    {running}
+                  </span>
+                )}
+              </TabsTrigger>
+              <TabsTrigger value="ports" className="px-3">
+                {t.ports}
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
 
-        <div className="ml-auto flex items-center gap-1">
           <SearchBox
             value={query}
             onChange={onQuery}
             placeholder={tab === "apps" ? t.search : t.searchPorts}
           />
+        </div>
 
+        <div className="ml-auto flex shrink-0 items-center gap-0.5 sm:ml-0 sm:gap-1">
           <IconTip label={t.rescan}>
             <Button
               variant="ghost"
@@ -100,6 +104,7 @@ export function TopBar({
               {t.langShort}
             </Button>
           </IconTip>
+
         </div>
       </div>
     </header>
