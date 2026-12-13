@@ -179,6 +179,9 @@ func helperExe() (string, error) {
 		return "", err
 	}
 	dir := filepath.Join(paths.StateDir(), "bin")
+	if filepath.Dir(exe) == dir {
+		return exe, nil // already a copy (devberth running in the background starts helpers)
+	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return "", err
 	}

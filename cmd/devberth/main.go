@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/exec"
 	"os/signal"
+	"path/filepath"
 	"runtime"
 	"strconv"
 	"strings"
@@ -21,6 +22,7 @@ import (
 
 	"github.com/bbjbc/devberth/internal/config"
 	"github.com/bbjbc/devberth/internal/engine"
+	"github.com/bbjbc/devberth/internal/paths"
 	"github.com/bbjbc/devberth/internal/procinfo"
 	"github.com/bbjbc/devberth/internal/server"
 	"github.com/bbjbc/devberth/internal/supervisor"
@@ -31,7 +33,10 @@ var version = "dev"
 const usage = `devberth - find dev servers in your repos and start them on a free port
 
 Usage:
-  devberth [serve] [--host H] [--port P] [--no-open]   open the web screen
+  devberth [serve] [--host H] [--port P] [--no-open] [--fg]
+                                                      start the web screen in the background
+                                                      (--fg: stay in this terminal)
+  devberth quit [--port P]                            stop the web screen (servers keep running)
   devberth ls [--json]                                list apps and running servers
   devberth up <app|group> [-p PORT] [--wt WORKTREE] [--toggle NAME]... [--link API:PORT] [--dry-run]
   devberth down <app[:port]|id>                       stop a server (or forget a dead one)
@@ -64,6 +69,8 @@ func run(args []string) error {
 	switch cmd {
 	case "serve":
 		return cmdServe(args)
+	case "quit":
+		return cmdQuit(args)
 	case "ls", "list":
 		return cmdLs(args)
 	case "up", "start":
@@ -106,6 +113,7 @@ func cmdServe(args []string) error {
 	host := fs.String("host", "", "address to listen on (default 127.0.0.1)")
 	port := fs.Int("port", 0, "port for the web screen (default 5190)")
 	noOpen := fs.Bool("no-open", false, "do not open a browser")
+	fg := fs.Bool("fg", false, "stay in the foreground instead of running in the background")
 	_ = fs.Parse(args)
 	if isRoot() {
 		return errors.New("refusing to run as root: start devberth as your own account")
@@ -135,24 +143,31 @@ func cmdServe(args []string) error {
 		url += "#t=" + srv.Token()
 	}
 
-	if alreadyServing(addr) {
+	if up, running := probe(addr, srv.Token()); up {
 		fmt.Println("devberth is already running:", url)
+		if running != "" && running != version {
+			fmt.Printf("That is devberth %s; this is %s. To switch: devberth quit, then devberth\n", running, version)
+		}
 		if !*noOpen {
 			openBrowser(url)
 		}
 		return nil
 	}
+	if !*fg {
+		return startBackground(args, addr, url, srv, len(st.Roots) == 0, !*noOpen)
+	}
+
 	ln, err := net.Listen("tcp", addr)
 	if err != nil {
 		return err
 	}
 	if len(st.Roots) == 0 {
-		fmt.Println("No folders to scan yet. Add one in the web screen or run: devberth roots add <dir>")
+		fmt.Println(noRootsHint)
 	}
 	res := eng.Rescan()
 	fmt.Printf("devberth %s  %d apps  %s\n", version, len(res.Apps), url)
 	if srv.RequiresToken() {
-		fmt.Println("Listening beyond this machine: the link above carries the access token. Share it only with people you trust.")
+		fmt.Println(tokenWarning)
 	}
 	if !*noOpen {
 		openBrowser(url)
@@ -160,6 +175,7 @@ func cmdServe(args []string) error {
 	hs := &http.Server{Handler: srv.Handler(), ReadHeaderTimeout: 10 * time.Second}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
+	srv.OnQuit(stop) // the quit button and `devberth quit`
 	go func() {
 		<-ctx.Done()
 		sctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
@@ -169,22 +185,153 @@ func cmdServe(args []string) error {
 	if err := hs.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}
-	fmt.Println("devberth stopped. Servers it started keep running; it will find them again next time.")
+	fmt.Println(stoppedNote)
 	return nil
 }
 
-func alreadyServing(addr string) bool {
+const (
+	noRootsHint  = "No folders to scan yet. Add one in the web screen or run: devberth roots add <dir>"
+	tokenWarning = "Listening beyond this machine: the link above carries the access token. Share it only with people you trust."
+	stoppedNote  = "devberth stopped. Servers it started keep running; it will find them again next time."
+)
+
+// startBackground runs "devberth serve --fg" detached from this terminal, waits until it
+// answers, prints its address and returns. Closing the terminal or the SSH session leaves it running.
+func startBackground(args []string, addr, url string, srv *server.Server, noRoots, open bool) error {
+	logPath := filepath.Join(paths.StateDir(), "devberth.log")
+	cmd, err := supervisor.StartDetached(append([]string{"serve", "--fg", "--no-open"}, args...), logPath)
+	if err != nil {
+		return fmt.Errorf("start in the background: %w", err)
+	}
+	exited := make(chan struct{})
+	go func() { _ = cmd.Wait(); close(exited) }()
+
+	// The first scan runs before the screen answers, so give large folders time.
+	deadline := time.Now().Add(60 * time.Second)
+	for {
+		if up, _ := probe(addr, srv.Token()); up {
+			break
+		}
+		select {
+		case <-exited:
+			printTail(logPath, 20)
+			return fmt.Errorf("devberth stopped right after starting (log: %s)", logPath)
+		case <-time.After(200 * time.Millisecond):
+		}
+		if time.Now().After(deadline) {
+			return fmt.Errorf("devberth did not answer within a minute (log: %s)", logPath)
+		}
+	}
+	if noRoots {
+		fmt.Println(noRootsHint)
+	}
+	fmt.Printf("devberth %s  %s\n", version, url)
+	if srv.RequiresToken() {
+		fmt.Println(tokenWarning)
+	}
+	fmt.Println("Running in the background. Stop it from the screen or with: devberth quit")
+	if open {
+		openBrowser(url)
+	}
+	return nil
+}
+
+func cmdQuit(args []string) error {
+	fs := flag.NewFlagSet("quit", flag.ExitOnError)
+	port := fs.Int("port", 0, "port of the web screen (default: from the settings)")
+	_ = fs.Parse(args)
+	eng, err := engine.New()
+	if err != nil {
+		return err
+	}
+	st := eng.Settings()
+	if *port != 0 {
+		st.Port = *port
+	}
+	addr := server.Addr(st)
+	tok, err := server.LoadToken()
+	if err != nil {
+		return err
+	}
+	if up, _ := probe(addr, tok); !up {
+		fmt.Println("devberth is not running.")
+		return nil
+	}
+	req, _ := http.NewRequest(http.MethodPost, localBase(addr)+"/api/shutdown", strings.NewReader("{}"))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+tok)
+	resp, err := (&http.Client{Timeout: 5 * time.Second}).Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		var e struct {
+			Error string `json:"error"`
+		}
+		_ = json.NewDecoder(resp.Body).Decode(&e)
+		if e.Error == "" {
+			e.Error = resp.Status
+		}
+		return fmt.Errorf("could not stop devberth: %s", e.Error)
+	}
+	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); {
+		if up, _ := probe(addr, tok); !up {
+			fmt.Println(stoppedNote)
+			return nil
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	return errors.New("devberth was asked to stop but is still answering")
+}
+
+// localBase is the address this machine reaches the screen at: a wildcard listener is
+// reached over loopback.
+func localBase(addr string) string {
 	host, port, _ := net.SplitHostPort(addr)
 	if host == "0.0.0.0" || host == "::" || host == "" {
 		host = "127.0.0.1"
 	}
-	c := http.Client{Timeout: 700 * time.Millisecond}
-	resp, err := c.Get("http://" + net.JoinHostPort(host, port) + "/api/state")
+	return "http://" + net.JoinHostPort(host, port)
+}
+
+// probe reports whether a devberth answers at addr, and its version when it can tell.
+func probe(addr, token string) (up bool, version string) {
+	req, err := http.NewRequest(http.MethodGet, localBase(addr)+"/api/state", nil)
 	if err != nil {
-		return false
+		return false, ""
 	}
-	resp.Body.Close()
-	return resp.StatusCode == http.StatusOK || resp.StatusCode == http.StatusUnauthorized
+	req.Header.Set("Authorization", "Bearer "+token)
+	resp, err := (&http.Client{Timeout: 700 * time.Millisecond}).Do(req)
+	if err != nil {
+		return false, ""
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusUnauthorized {
+		return true, ""
+	}
+	if resp.StatusCode != http.StatusOK {
+		return false, ""
+	}
+	var v struct {
+		Version string `json:"version"`
+	}
+	_ = json.NewDecoder(resp.Body).Decode(&v)
+	return true, v.Version
+}
+
+func printTail(path string, n int) {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return
+	}
+	lines := strings.Split(strings.TrimRight(string(b), "\n"), "\n")
+	if len(lines) > n {
+		lines = lines[len(lines)-n:]
+	}
+	for _, l := range lines {
+		fmt.Fprintln(os.Stderr, "  "+l)
+	}
 }
 
 func openBrowser(url string) {
