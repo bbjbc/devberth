@@ -68,6 +68,17 @@ const en = {
   folderAdded: "Folder added",
   noRunning: "Nothing is running.",
   ports_range: "ports",
+  quit: "Quit devberth",
+  quitTitle: "Quit devberth?",
+  quitBody: (n: number) =>
+    n === 0
+      ? "The screen stops. Nothing is running."
+      : `The screen stops. ${n} running ${n === 1 ? "server keeps" : "servers keep"} running.`,
+  quitConfirm: "Quit",
+  quitDoneTitle: "devberth is stopped",
+  offlineTitle: "Can't reach devberth",
+  offlineBody:
+    "Servers it started keep running. Start devberth again on that machine; this page reconnects by itself.",
 };
 
 const ko: typeof en = {
@@ -138,6 +149,17 @@ const ko: typeof en = {
   folderAdded: "폴더를 등록했습니다",
   noRunning: "실행 중인 앱이 없습니다.",
   ports_range: "포트",
+  quit: "devberth 끄기",
+  quitTitle: "devberth를 끌까요?",
+  quitBody: (n: number) =>
+    n === 0
+      ? "화면이 꺼집니다. 실행 중인 앱은 없습니다."
+      : `화면이 꺼집니다. 실행 중인 앱 ${n}개는 계속 실행됩니다.`,
+  quitConfirm: "끄기",
+  quitDoneTitle: "devberth를 껐습니다",
+  offlineTitle: "devberth에 연결할 수 없습니다",
+  offlineBody:
+    "띄워 둔 앱은 계속 실행 중입니다. 그 컴퓨터에서 devberth를 다시 켜면 이 화면이 저절로 다시 연결됩니다.",
 };
 
 export type Lang = "en" | "ko";

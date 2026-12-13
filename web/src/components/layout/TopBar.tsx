@@ -9,6 +9,7 @@ import type { Theme } from "@/hooks/useTheme";
 import { useT } from "@/i18n";
 import type { State } from "@/types";
 import { Logo } from "./Logo";
+import { QuitButton } from "./QuitButton";
 import { SearchBox } from "./SearchBox";
 import { ThemeToggle } from "./ThemeToggle";
 
@@ -23,6 +24,8 @@ interface Props {
   onLang: () => void;
   theme: Theme;
   onTheme: (t: Theme) => void;
+  offline: boolean;
+  onQuit: () => void;
 }
 
 export function TopBar({
@@ -34,6 +37,8 @@ export function TopBar({
   onLang,
   theme,
   onTheme,
+  offline,
+  onQuit,
 }: Props) {
   const t = useT();
   const actions = useActions();
@@ -105,6 +110,7 @@ export function TopBar({
             </Button>
           </IconTip>
 
+          <QuitButton running={running} disabled={offline} onQuit={onQuit} />
         </div>
       </div>
     </header>

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { AppsView } from "./components/apps/AppsView";
 import { LoadingGrid } from "./components/layout/LoadingGrid";
+import { OfflineCard } from "./components/layout/OfflineCard";
 import { type Tab, TopBar } from "./components/layout/TopBar";
 import { LogPanel } from "./components/logs/LogPanel";
 import { PortsView } from "./components/ports/PortsView";
@@ -24,7 +25,8 @@ export function App() {
   const [query, setQuery] = useState("");
   const [logId, setLogId] = useState<string | null>(null);
   const [theme, setTheme] = useTheme();
-  const { state, refresh } = useDevberthState();
+  const { state, conn, refresh, markQuit } = useDevberthState();
+  const offline = conn !== "ok";
 
   const logUnit = state?.units.find((u) => u.id === logId) ?? null;
 
@@ -42,12 +44,20 @@ export function App() {
               onLang={() => setLang(lang === "ko" ? "en" : "ko")}
               theme={theme}
               onTheme={setTheme}
+              offline={offline}
+              onQuit={markQuit}
             />
             <main
               className="mx-auto max-w-6xl px-4 py-6"
-              style={logId ? { paddingBottom: "calc(42vh + 24px)" } : undefined}
+              style={
+                logId && !offline
+                  ? { paddingBottom: "calc(42vh + 24px)" }
+                  : undefined
+              }
             >
-              {!state ? (
+              {offline ? (
+                <OfflineCard conn={conn} bind={state?.bind} />
+              ) : !state ? (
                 <LoadingGrid />
               ) : tab === "apps" ? (
                 <AppsView state={state} query={query} />
@@ -55,7 +65,7 @@ export function App() {
                 <PortsView state={state} query={query} />
               )}
             </main>
-            {logId && (
+            {logId && !offline && (
               <LogPanel
                 id={logId}
                 unit={logUnit}

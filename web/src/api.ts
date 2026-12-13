@@ -14,6 +14,9 @@ export function takeTokenFromHash(): void {
 
 export class ApiError extends Error {}
 
+/** devberth did not answer at all: it was stopped, or the network is down. */
+export class OfflineError extends ApiError {}
+
 async function call<T>(
   path: string,
   body?: unknown,
@@ -28,7 +31,12 @@ async function call<T>(
     headers["Content-Type"] = "application/json";
     init.body = JSON.stringify(body);
   }
-  const res = await fetch(path, init);
+  let res: Response;
+  try {
+    res = await fetch(path, init);
+  } catch {
+    throw new OfflineError("devberth is not answering");
+  }
   if (res.status === 401 && !retried) {
     const v = window.prompt("This devberth needs its access token:");
     if (v) {
@@ -55,6 +63,7 @@ export const api = {
     ),
   roots: (body: { add?: string; remove?: string }) =>
     call<{ roots: string[] }>("/api/roots", body),
+  shutdown: () => call<unknown>("/api/shutdown", {}),
   pickRoot: (title: string) =>
     call<{ roots: string[]; added?: string; cancelled?: boolean }>(
       "/api/roots/pick",
