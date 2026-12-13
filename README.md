@@ -254,7 +254,9 @@ make test                    # Go tests, TypeScript check and Biome lint
 ```
 
 Every push runs the Go tests on Linux, macOS and Windows. Pushing a `v*` tag publishes a release with
-[GoReleaser](https://goreleaser.com) (see [`.goreleaser.yaml`](.goreleaser.yaml)).
+[GoReleaser](https://goreleaser.com) (see [`.goreleaser.yaml`](.goreleaser.yaml)). Its notes come from
+[`.github/release-notes/<tag>.md`](.github/release-notes), followed by the shared install section in
+`_install.md`; commit that file before pushing the tag, or the release stops.
 
 ## Roadmap
 

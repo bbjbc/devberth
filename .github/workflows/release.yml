@@ -16,6 +16,17 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+      # The notes are written by hand in .github/release-notes/<tag>.md before tagging;
+      # the shared install section is appended. A tag without notes is not released.
+      - name: Release notes
+        if: github.event_name == 'push'
+        run: |
+          notes=".github/release-notes/${GITHUB_REF_NAME}.md"
+          if [ ! -f "$notes" ]; then
+            echo "::error file=$notes::Missing release notes for ${GITHUB_REF_NAME}. Commit $notes, then push the tag again."
+            exit 1
+          fi
+          { cat "$notes"; echo; cat .github/release-notes/_install.md; } > "$RUNNER_TEMP/notes.md"
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
@@ -32,6 +43,6 @@ jobs:
         with:
           distribution: goreleaser
           version: "~> v2"
-          args: ${{ github.event_name == 'workflow_dispatch' && 'release --snapshot --clean' || 'release --clean' }}
+          args: ${{ github.event_name == 'workflow_dispatch' && 'release --snapshot --clean' || format('release --clean --release-notes {0}/notes.md', runner.temp) }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

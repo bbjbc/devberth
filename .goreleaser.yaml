@@ -39,16 +39,10 @@ checksum:
 snapshot:
   version_template: "{{ incpatch .Version }}-snapshot"
 
+# Release notes are written by hand in .github/release-notes/<tag>.md and passed with
+# --release-notes by the release workflow, so no changelog is generated from commits.
 changelog:
-  use: github
-  sort: asc
-  filters:
-    exclude:
-      - "^test"
-      - "^chore"
-      - "^docs"
-      - "^build"
-      - "^ci"
+  disable: true
 
 release:
   name_template: "devberth {{ .Tag }}"

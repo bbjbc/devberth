@@ -250,6 +250,8 @@ make test                    # Go 테스트, 타입 검사, Biome 린트
 
 푸시할 때마다 Linux·macOS·Windows에서 Go 테스트가 돌아갑니다. `v*` 태그를 올리면
 [GoReleaser](https://goreleaser.com)가 릴리스를 만듭니다([`.goreleaser.yaml`](.goreleaser.yaml) 참고).
+릴리스 노트는 [`.github/release-notes/<태그>.md`](.github/release-notes)에 직접 쓰고, 뒤에 공통 설치 안내(`_install.md`)가 붙습니다.
+태그를 푸시하기 전에 이 파일을 커밋해 두어야 하며, 없으면 릴리스가 멈춥니다.
 
 ## 로드맵
 
