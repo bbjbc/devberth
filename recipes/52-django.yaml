@@ -1,0 +1,9 @@
+id: django
+label: Django
+kind: api
+match:
+  file: manage.py
+  contains: 'DJANGO_SETTINGS_MODULE'
+run: "uv run{python_flag}{python_deps} python manage.py runserver {bind}:{port}"
+ports: [8010, 8019]
+python_from: Dockerfile

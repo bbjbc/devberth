@@ -1,0 +1,10 @@
+id: docusaurus
+label: Docusaurus
+kind: web
+match:
+  file: package.json
+  script: { name: [start, dev, "docs:dev"], pattern: '(^|\s|/)docusaurus\s+start(\s|$)' }
+run: "{run} --port {port} --host {bind} --no-open"
+ports: [3020, 3029]
+install_if_missing: node_modules
+install: "{pm} install"

@@ -1,0 +1,11 @@
+id: nuxt
+label: Nuxt
+kind: web
+match:
+  file: package.json
+  script: { name: [dev, "docs:dev"], pattern: '(^|\s|/)(nuxt|nuxi)(\s+dev)?(\s|$)' }
+run: "{run} --port {port} --host {bind}"
+ports: [3010, 3019]
+install_if_missing: node_modules
+install: "{pm} install"
+link_from_env: 'NUXT_PUBLIC_.*API.*(URL|HOST|BASE)'

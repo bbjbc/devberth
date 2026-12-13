@@ -1,0 +1,12 @@
+# React Router v7 framework mode (the successor of Remix). Its dev server is Vite's, with Vite's flags.
+id: react-router
+label: React Router
+kind: web
+match:
+  file: package.json
+  script: { name: dev, pattern: '(^|\s|/)react-router\s+dev(\s|$)' }
+run: "{run} --port {port} --host {bind} --strictPort"
+ports: [5220, 5229]
+install_if_missing: node_modules
+install: "{pm} install"
+link_from_env: 'VITE_.*API.*(URL|HOST)'

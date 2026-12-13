@@ -1,0 +1,8 @@
+id: rails
+label: Rails
+kind: web
+match:
+  file: Gemfile
+  contains: 'gem\s+["'']rails["'']'
+run: "bundle exec rails server -p {port} -b {bind}"
+ports: [3030, 3039]

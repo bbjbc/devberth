@@ -43,7 +43,8 @@ It is one binary with a small web screen and a CLI, for your laptop or a server 
 
 ## Features
 
-- **Finds apps with zero config** — Next.js, Vite, VitePress, Astro, Storybook, Node servers and FastAPI.
+- **Finds apps with zero config** — Next.js, Nuxt, React Router, Vite (SvelteKit), VitePress, Astro, Angular,
+  Docusaurus, Gatsby, Storybook, Node servers, FastAPI, Django, Flask and Rails.
   Detection rules are plain YAML recipes, so supporting a new framework is one file.
 - **Knows about git worktrees** — the same app checked out in several worktrees shows up once,
   with a worktree picker.
@@ -106,15 +107,26 @@ devberth down shop-web            # stop it
 
 ## Supported frameworks
 
-| Recipe    | Detected by                                     | Default ports |
-|-----------|-------------------------------------------------|---------------|
-| Next.js   | `next` in the `dev` or `docs:dev` script        | 3000–3009     |
-| Vite      | `vite` in the `dev` script                      | 5196–5205     |
-| VitePress | `vitepress` in the `dev` or `docs:dev` script   | 5210–5219     |
-| Astro     | `astro` in the `dev` or `docs:dev` script       | 4321–4330     |
-| Storybook | `storybook dev` in the `storybook` script       | 6006–6015     |
-| FastAPI   | `FastAPI(` in `app/main.py` or `main.py`        | 8000–8009     |
-| Node      | `node` / `nodemon` / `tsx` / `bun` in `dev`     | 3100–3109     |
+| Recipe       | Detected by                                          | Default ports |
+|--------------|------------------------------------------------------|---------------|
+| Next.js      | `next` in the `dev` or `docs:dev` script             | 3000–3009     |
+| Nuxt         | `nuxt dev` in the `dev` or `docs:dev` script         | 3010–3019     |
+| React Router | `react-router dev` in the `dev` script               | 5220–5229     |
+| Vite         | `vite` in the `dev` script (SvelteKit's `vite dev` too) | 5196–5205  |
+| VitePress    | `vitepress` in the `dev` or `docs:dev` script        | 5210–5219     |
+| Astro        | `astro` in the `dev` or `docs:dev` script            | 4321–4330     |
+| Angular      | `ng serve` in the `start` or `dev` script            | 4200–4209     |
+| Docusaurus   | `docusaurus start` in `start`, `dev` or `docs:dev`   | 3020–3029     |
+| Gatsby       | `gatsby develop` in `develop`, `dev` or `start`      | 8100–8109     |
+| Storybook    | `storybook dev` in the `storybook` script            | 6006–6015     |
+| FastAPI      | `FastAPI(` in `app/main.py` or `main.py`             | 8000–8009     |
+| Django       | `manage.py` that sets `DJANGO_SETTINGS_MODULE`       | 8010–8019     |
+| Flask        | `Flask(` in `app.py`, `wsgi.py` or `main.py`         | 5050–5059     |
+| Rails        | `gem "rails"` in the `Gemfile`                       | 3030–3039     |
+| Node         | `node` / `nodemon` / `tsx` / `bun` in `dev`          | 3100–3109     |
+
+Python apps (FastAPI, Django, Flask) run through [`uv`](https://docs.astral.sh/uv/), and Rails through Bundler,
+so those need to be installed.
 
 Along the way devberth also:
 
@@ -272,7 +284,8 @@ Every push runs the Go tests on Linux, macOS and Windows. Pushing a `v*` tag pub
 - [ ] Homebrew, winget, Scoop
 - [ ] `devberth service install` — start at login (systemd, launchd, Task Scheduler)
 - [ ] Import servers you started by hand
-- [ ] More recipes: Django, Flask, Rails, SvelteKit, Nuxt, Remix, Angular, Go (air), Spring Boot
+- [x] More recipes: Nuxt, React Router, VitePress, Angular, Docusaurus, Gatsby, Django, Flask, Rails
+- [ ] More recipes: Go (air), Spring Boot
 - [ ] Several machines on one screen
 
 ## Contributing

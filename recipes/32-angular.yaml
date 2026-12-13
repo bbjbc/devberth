@@ -1,0 +1,11 @@
+# New Angular projects start the dev server with "start": "ng serve".
+id: angular
+label: Angular
+kind: web
+match:
+  file: package.json
+  script: { name: [start, dev], pattern: '(^|\s|/)ng\s+serve(\s|$)' }
+run: "{run} --port {port} --host {bind}"
+ports: [4200, 4209]
+install_if_missing: node_modules
+install: "{pm} install"

@@ -1,0 +1,10 @@
+# "flask --app <module>" finds an app named app/application or a create_app/make_app factory.
+id: flask
+label: Flask
+kind: api
+match:
+  file: [app.py, wsgi.py, main.py]
+  contains: 'Flask\('
+run: "uv run{python_flag}{python_deps} python -m flask --app {module} run --debug --host {bind} --port {port}"
+ports: [5050, 5059]
+python_from: Dockerfile

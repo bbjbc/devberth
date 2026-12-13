@@ -1,0 +1,10 @@
+id: gatsby
+label: Gatsby
+kind: web
+match:
+  file: package.json
+  script: { name: [develop, dev, start], pattern: '(^|\s|/)gatsby\s+develop(\s|$)' }
+run: "{run} --port {port} --host {bind}"
+ports: [8100, 8109]
+install_if_missing: node_modules
+install: "{pm} install"

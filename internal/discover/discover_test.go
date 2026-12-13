@@ -256,3 +256,75 @@ func byDirKeys(m map[string]*App) []string {
 	}
 	return out
 }
+
+func TestScanFindsMoreFrameworks(t *testing.T) {
+	cases := []struct {
+		name   string
+		files  map[string]string
+		recipe string
+		cmd    string
+		ports  [2]int
+	}{
+		{"nuxt", map[string]string{"package.json": `{"scripts":{"dev":"nuxt dev","build":"nuxt build"}}`},
+			"nuxt", "npm run dev -- --port {port} --host {bind}", [2]int{3010, 3019}},
+		{"react-router", map[string]string{"package.json": `{"scripts":{"dev":"react-router dev","start":"react-router-serve ./build/server/index.js"}}`},
+			"react-router", "npm run dev -- --port {port} --host {bind} --strictPort", [2]int{5220, 5229}},
+		{"angular", map[string]string{"package.json": `{"scripts":{"ng":"ng","start":"ng serve","build":"ng build"}}`},
+			"angular", "npm run start -- --port {port} --host {bind}", [2]int{4200, 4209}},
+		{"docusaurus", map[string]string{"package.json": `{"scripts":{"start":"docusaurus start","build":"docusaurus build"}}`},
+			"docusaurus", "npm run start -- --port {port} --host {bind} --no-open", [2]int{3020, 3029}},
+		{"gatsby", map[string]string{"package.json": `{"scripts":{"develop":"gatsby develop","start":"gatsby develop"}}`},
+			"gatsby", "npm run develop -- --port {port} --host {bind}", [2]int{8100, 8109}},
+		{"sveltekit-is-vite", map[string]string{"package.json": `{"scripts":{"dev":"vite dev","build":"vite build"}}`},
+			"vite", "npm run dev -- --port {port} --host {bind} --strictPort", [2]int{5196, 5205}},
+		{"django", map[string]string{
+			"manage.py":        "import os\nos.environ.setdefault('DJANGO_SETTINGS_MODULE', 'site.settings')\n",
+			"requirements.txt": "django\n"},
+			"django", "uv run --with-requirements requirements.txt python manage.py runserver {bind}:{port}", [2]int{8010, 8019}},
+		{"flask", map[string]string{
+			"app.py":           "from flask import Flask\napp = Flask(__name__)\n",
+			"requirements.txt": "flask\n"},
+			"flask", "uv run --with-requirements requirements.txt python -m flask --app app run --debug --host {bind} --port {port}", [2]int{5050, 5059}},
+		{"rails", map[string]string{"Gemfile": "source \"https://rubygems.org\"\ngem \"rails\", \"~> 8.0\"\n"},
+			"rails", "bundle exec rails server -p {port} -b {bind}", [2]int{3030, 3039}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			root := t.TempDir()
+			for name, body := range c.files {
+				write(t, filepath.Join(root, c.name, name), body)
+			}
+			res := scan(t, root)
+			if len(res.Apps) != 1 {
+				t.Fatalf("want 1 app, got %d: %+v", len(res.Apps), res.Apps)
+			}
+			a := res.Apps[0]
+			if a.Recipe != c.recipe || a.Cmd != c.cmd || a.Ports != c.ports {
+				t.Fatalf("got recipe %q cmd %q ports %v\nwant recipe %q cmd %q ports %v", a.Recipe, a.Cmd, a.Ports, c.recipe, c.cmd, c.ports)
+			}
+		})
+	}
+}
+
+func TestScanSkipsLookalikes(t *testing.T) {
+	root := t.TempDir()
+	for name, pkg := range map[string]string{
+		"prod-next":   `{"scripts":{"start":"next start"}}`,                  // production server, not a dev server
+		"ng-build":    `{"scripts":{"start":"ng build --watch"}}`,            // a watch build
+		"docu-serve":  `{"scripts":{"start":"docusaurus serve"}}`,            // serves a finished build
+		"gatsby-prod": `{"scripts":{"start":"gatsby serve"}}`,                // serves a finished build
+		"rr-serve":    `{"scripts":{"dev":"react-router-serve build/x.js"}}`, // production server
+	} {
+		write(t, filepath.Join(root, name, "package.json"), pkg)
+	}
+	write(t, filepath.Join(root, "blog", "Gemfile"), "gem \"jekyll\"\n")
+	write(t, filepath.Join(root, "script", "manage.py"), "print('not django')\n")
+	write(t, filepath.Join(root, "tool", "app.py"), "print('no flask here')\n")
+	if res := scan(t, root); len(res.Apps) != 0 {
+		names := []string{}
+		for _, a := range res.Apps {
+			names = append(names, a.Name+"/"+a.Recipe)
+		}
+		t.Fatalf("want no apps, got %v", names)
+	}
+}

@@ -44,7 +44,7 @@
 
 ## 주요 기능
 
-- **설정 없이 찾기**: Next.js, Vite, VitePress, Astro, Storybook, Node 서버, FastAPI 프로젝트를 자동으로 찾습니다.
+- **설정 없이 찾기**: Next.js, Nuxt, React Router, Vite(SvelteKit), VitePress, Astro, Angular, Docusaurus, Gatsby, Storybook, Node 서버, FastAPI, Django, Flask, Rails 프로젝트를 자동으로 찾습니다.
   감지 규칙은 YAML 파일(레시피)이라서, 새 프레임워크는 레시피 파일 하나만 추가하면 됩니다.
 - **worktree 지원**: 같은 앱이 여러 worktree에 있으면 카드 하나로 합쳐 보여 주고, 실행할 worktree를 고를 수 있습니다.
 - **포트 자동 배정**: 앱마다 쓸 포트 범위가 있고, 그중 비어 있는 포트로 실행합니다.
@@ -101,15 +101,25 @@ devberth down shop-web            # 종료
 
 ## 지원 프레임워크
 
-| 레시피    | 이런 프로젝트를 찾습니다                              | 기본 포트   |
-|-----------|-------------------------------------------------------|-------------|
-| Next.js   | `dev`나 `docs:dev` 스크립트에 `next`가 있음             | 3000–3009   |
-| Vite      | `dev` 스크립트에 `vite`가 있음                        | 5196–5205   |
-| VitePress | `dev`나 `docs:dev` 스크립트에 `vitepress`가 있음        | 5210–5219   |
-| Astro     | `dev`나 `docs:dev` 스크립트에 `astro`가 있음            | 4321–4330   |
-| Storybook | `storybook` 스크립트에 `storybook dev`가 있음         | 6006–6015   |
-| FastAPI   | `app/main.py` 또는 `main.py`에 `FastAPI(`가 있음      | 8000–8009   |
-| Node      | `dev` 스크립트가 `node` / `nodemon` / `tsx` / `bun`으로 실행됨 | 3100–3109 |
+| 레시피       | 이런 프로젝트를 찾습니다                                   | 기본 포트   |
+|--------------|------------------------------------------------------------|-------------|
+| Next.js      | `dev`나 `docs:dev` 스크립트에 `next`가 있음                  | 3000–3009   |
+| Nuxt         | `dev`나 `docs:dev` 스크립트에 `nuxt dev`가 있음              | 3010–3019   |
+| React Router | `dev` 스크립트에 `react-router dev`가 있음                   | 5220–5229   |
+| Vite         | `dev` 스크립트에 `vite`가 있음 (SvelteKit의 `vite dev` 포함)  | 5196–5205   |
+| VitePress    | `dev`나 `docs:dev` 스크립트에 `vitepress`가 있음             | 5210–5219   |
+| Astro        | `dev`나 `docs:dev` 스크립트에 `astro`가 있음                 | 4321–4330   |
+| Angular      | `start`나 `dev` 스크립트에 `ng serve`가 있음                 | 4200–4209   |
+| Docusaurus   | `start`·`dev`·`docs:dev` 스크립트에 `docusaurus start`가 있음 | 3020–3029   |
+| Gatsby       | `develop`·`dev`·`start` 스크립트에 `gatsby develop`이 있음    | 8100–8109   |
+| Storybook    | `storybook` 스크립트에 `storybook dev`가 있음                | 6006–6015   |
+| FastAPI      | `app/main.py` 또는 `main.py`에 `FastAPI(`가 있음             | 8000–8009   |
+| Django       | `manage.py`에 `DJANGO_SETTINGS_MODULE`이 있음                | 8010–8019   |
+| Flask        | `app.py`·`wsgi.py`·`main.py`에 `Flask(`가 있음               | 5050–5059   |
+| Rails        | `Gemfile`에 `gem "rails"`가 있음                             | 3030–3039   |
+| Node         | `dev` 스크립트가 `node` / `nodemon` / `tsx` / `bun`으로 실행됨 | 3100–3109   |
+
+Python 앱(FastAPI, Django, Flask)은 [`uv`](https://docs.astral.sh/uv/)로, Rails는 Bundler로 실행하므로 미리 설치되어 있어야 합니다.
 
 그 밖에 이런 것도 자동으로 처리합니다.
 
@@ -266,7 +276,8 @@ make test                    # Go 테스트, 타입 검사, Biome 린트
 - [ ] Homebrew, winget, Scoop
 - [ ] `devberth service install`: 로그인할 때 자동 실행 (systemd, launchd, 작업 스케줄러)
 - [ ] 직접 띄운 서버를 devberth로 가져오기
-- [ ] 레시피 추가: Django, Flask, Rails, SvelteKit, Nuxt, Remix, Angular, Go(air), Spring Boot
+- [x] 레시피 추가: Nuxt, React Router, VitePress, Angular, Docusaurus, Gatsby, Django, Flask, Rails
+- [ ] 레시피 추가: Go(air), Spring Boot
 - [ ] 여러 서버의 devberth를 한 화면에서 관리
 
 ## 기여
