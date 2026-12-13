@@ -42,6 +42,7 @@ type Server struct {
 	version      string
 	static       http.Handler
 	quit         func() // set by the process serving the screen; nil means quitting is not offered
+	listen       string // address the screen listens on, so an update can start it the same way
 }
 
 // New prepares a server. The token is created on first use and stored with 0600 permissions.
@@ -65,6 +66,9 @@ func (s *Server) Token() string { return s.token }
 // OnQuit sets what POST /api/shutdown does: stop the process serving the screen.
 // Servers started from the screen keep running either way.
 func (s *Server) OnQuit(f func()) { s.quit = f }
+
+// SetListen records the address the screen listens on ("0.0.0.0:5190").
+func (s *Server) SetListen(addr string) { s.listen = addr }
 
 // RequiresToken reports whether API calls need the token.
 func (s *Server) RequiresToken() bool { return s.requireToken }
@@ -191,6 +195,7 @@ type stateView struct {
 	Version   string              `json:"version"`
 	Me        string              `json:"me"`
 	Bind      string              `json:"bind"`
+	Listen    string              `json:"listen,omitempty"`
 	Apps      []appView           `json:"apps"`
 	Units     []*supervisor.Unit  `json:"units"`
 	Ports     []portView          `json:"ports"`
@@ -206,7 +211,7 @@ func (s *Server) handleState(w http.ResponseWriter, _ *http.Request) {
 	listeners, err := procinfo.Listeners()
 	units, _ := supervisor.List()
 	v := stateView{
-		Version: s.version, Me: procinfo.Me(), Bind: s.eng.Bind(),
+		Version: s.version, Me: procinfo.Me(), Bind: s.eng.Bind(), Listen: s.listen,
 		Units: units, Groups: res.Groups, Roots: res.Roots, Errors: res.Errors, ScannedAt: res.ScannedAt,
 		CanPick: s.canPick(),
 	}

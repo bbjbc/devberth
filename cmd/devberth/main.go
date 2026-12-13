@@ -26,6 +26,7 @@ import (
 	"github.com/bbjbc/devberth/internal/procinfo"
 	"github.com/bbjbc/devberth/internal/server"
 	"github.com/bbjbc/devberth/internal/supervisor"
+	"github.com/bbjbc/devberth/internal/update"
 )
 
 var version = "dev"
@@ -37,6 +38,7 @@ Usage:
                                                       start the web screen in the background
                                                       (--fg: stay in this terminal)
   devberth quit [--port P]                            stop the web screen (servers keep running)
+  devberth update [--check]                           install the latest release (restarts the screen)
   devberth ls [--json]                                list apps and running servers
   devberth up <app|group> [-p PORT] [--wt WORKTREE] [--toggle NAME]... [--link API:PORT] [--dry-run]
   devberth down <app[:port]|id>                       stop a server (or forget a dead one)
@@ -55,6 +57,9 @@ func main() {
 		}
 		os.Exit(supervisor.RunHelper(os.Args[2]))
 	}
+	if exe, err := os.Executable(); err == nil {
+		update.RemoveOld(exe) // left behind by an update on Windows
+	}
 	if err := run(os.Args[1:]); err != nil {
 		fmt.Fprintln(os.Stderr, "devberth:", err)
 		os.Exit(1)
@@ -71,6 +76,8 @@ func run(args []string) error {
 		return cmdServe(args)
 	case "quit":
 		return cmdQuit(args)
+	case "update":
+		return cmdUpdate(args)
 	case "ls", "list":
 		return cmdLs(args)
 	case "up", "start":
@@ -145,8 +152,8 @@ func cmdServe(args []string) error {
 
 	if up, running := probe(addr, srv.Token()); up {
 		fmt.Println("devberth is already running:", url)
-		if running != "" && running != version {
-			fmt.Printf("That is devberth %s; this is %s. To switch: devberth quit, then devberth\n", running, version)
+		if running.Version != "" && running.Version != version {
+			fmt.Printf("That is devberth %s; this is %s. To switch: devberth quit, then devberth\n", running.Version, version)
 		}
 		if !*noOpen {
 			openBrowser(url)
@@ -172,6 +179,7 @@ func cmdServe(args []string) error {
 	if !*noOpen {
 		openBrowser(url)
 	}
+	srv.SetListen(addr)
 	hs := &http.Server{Handler: srv.Handler(), ReadHeaderTimeout: 10 * time.Second}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
@@ -295,29 +303,119 @@ func localBase(addr string) string {
 	return "http://" + net.JoinHostPort(host, port)
 }
 
-// probe reports whether a devberth answers at addr, and its version when it can tell.
-func probe(addr, token string) (up bool, version string) {
+// screenInfo is what a running screen says about itself.
+type screenInfo struct {
+	Version string `json:"version"`
+	Bind    string `json:"bind"`   // 127.0.0.1 or 0.0.0.0
+	Listen  string `json:"listen"` // exact host:port; empty before v0.1.4
+}
+
+// probe reports whether a devberth answers at addr, and what it says about itself when it can tell.
+func probe(addr, token string) (up bool, info screenInfo) {
 	req, err := http.NewRequest(http.MethodGet, localBase(addr)+"/api/state", nil)
 	if err != nil {
-		return false, ""
+		return false, info
 	}
 	req.Header.Set("Authorization", "Bearer "+token)
 	resp, err := (&http.Client{Timeout: 700 * time.Millisecond}).Do(req)
 	if err != nil {
-		return false, ""
+		return false, info
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode == http.StatusUnauthorized {
-		return true, ""
+		return true, info
 	}
 	if resp.StatusCode != http.StatusOK {
-		return false, ""
+		return false, info
 	}
-	var v struct {
-		Version string `json:"version"`
+	_ = json.NewDecoder(resp.Body).Decode(&info)
+	return true, info
+}
+
+func cmdUpdate(args []string) error {
+	fs := flag.NewFlagSet("update", flag.ExitOnError)
+	check := fs.Bool("check", false, "only say whether a newer version exists")
+	port := fs.Int("port", 0, "port of the web screen to restart (default: from the settings)")
+	_ = fs.Parse(args)
+	if !update.IsRelease(version) {
+		return fmt.Errorf("this is a development build (%s); install a release by hand to use update", version)
 	}
-	_ = json.NewDecoder(resp.Body).Decode(&v)
-	return true, v.Version
+	c := &update.Client{UserAgent: "devberth/" + version}
+	r, err := c.Latest()
+	if err != nil {
+		return err
+	}
+	if !update.Newer(r.Tag, version) {
+		fmt.Printf("devberth %s is the latest version.\n", version)
+		return nil
+	}
+	fmt.Printf("devberth %s is available (this is %s): %s\n", r.Tag, version, r.URL)
+	if *check {
+		fmt.Println("Install it with: devberth update")
+		return nil
+	}
+
+	exe, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	if p, err := filepath.EvalSymlinks(exe); err == nil {
+		exe = p
+	}
+	bin, err := c.Download(r, runtime.GOOS, runtime.GOARCH)
+	if err != nil {
+		return err
+	}
+	if err := update.Replace(exe, bin); err != nil {
+		return err
+	}
+	fmt.Printf("Updated %s to %s.\n", exe, r.Tag)
+	return restartScreen(exe, *port)
+}
+
+// restartScreen stops a running screen and starts it again with the binary at exe, listening
+// where it listened before. Servers keep running throughout.
+func restartScreen(exe string, port int) error {
+	if isRoot() {
+		// devberth refuses to serve as root, so stopping the screen here would leave it stopped.
+		fmt.Println("To run the screen on the new version, as your own account: devberth quit, then devberth")
+		return nil
+	}
+	eng, err := engine.New()
+	if err != nil {
+		return err
+	}
+	st := eng.Settings()
+	if port != 0 {
+		st.Port = port
+	}
+	addr := server.Addr(st)
+	tok, err := server.LoadToken()
+	if err != nil {
+		return err
+	}
+	up, info := probe(addr, tok)
+	if !up {
+		fmt.Println("Start the screen with: devberth")
+		return nil
+	}
+	host := info.Bind // a screen from before v0.1.4 only tells loopback or all addresses
+	if h, _, err := net.SplitHostPort(info.Listen); err == nil {
+		host = h
+	}
+	p := strconv.Itoa(st.Port)
+	serve := []string{"serve", "--no-open", "--port", p}
+	if host != "" {
+		serve = append(serve, "--host", host)
+	}
+	for _, a := range [][]string{{"quit", "--port", p}, serve} {
+		cmd := exec.Command(exe, a...)
+		cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
+		if err := cmd.Run(); err != nil {
+			return fmt.Errorf("restart the screen (devberth %s): %w", strings.Join(a, " "), err)
+		}
+	}
+	return nil
 }
 
 func printTail(path string, n int) {
