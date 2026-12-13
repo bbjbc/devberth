@@ -87,6 +87,10 @@ Stop it with the power button on the screen or `devberth quit` — servers you s
 On a server your team shares, start it with `devberth --host 0.0.0.0` and open the printed link from your
 own machine.
 
+To move to a newer release later, run `devberth update`: it downloads the archive for your platform,
+checks it against the release's `checksums.txt`, replaces the binary and restarts the screen where it was
+listening. `devberth update --check` only tells you whether there is one.
+
 On the screen, every app is a card. Choose a port (or keep the suggested one) and press **Start**.
 The log opens right away; the card shows the running server with buttons to open it, read its log
 or stop it. On your own machine you can also add folders with the system folder picker.
@@ -131,6 +135,7 @@ devberth [serve] [--host H] [--port P] [--no-open] [--fg]
                                                     start the web screen in the background
                                                     (--fg: stay in this terminal)
 devberth quit [--port P]                            stop the web screen (servers keep running)
+devberth update [--check]                           install the latest release (restarts the screen)
 devberth ls [--json]                                list apps and running servers
 devberth up <app|group> [-p PORT] [--wt WORKTREE] [--toggle NAME]... [--link API:PORT] [--dry-run]
 devberth down <app[:port]|id>                       stop a server (or forget a dead one)
