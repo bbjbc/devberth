@@ -85,6 +85,8 @@ devberth
 
 새 버전이 나오면 `devberth update`를 실행하세요. 내 OS에 맞는 파일을 받아 릴리스의 `checksums.txt`로 검증한 뒤
 실행 파일을 바꾸고, 화면이 떠 있었다면 같은 주소로 다시 켭니다. `devberth update --check`는 새 버전이 있는지만 알려 줍니다.
+새 버전이 나오면 웹 화면에도 알림이 뜹니다. devberth가 GitHub에 6시간에 한 번까지만 묻고, 개발 빌드이거나
+`config.json`에 `"update_check": false`를 적어 두면 묻지 않습니다.
 
 웹 화면에는 앱마다 카드가 하나씩 있습니다. 포트를 고르고(추천 포트를 그대로 써도 됩니다) **실행**을 누르면
 로그 창이 열리고, 카드에 실행 중인 서버가 나타납니다. 거기서 브라우저로 열거나, 로그를 보거나, 종료할 수 있습니다.
@@ -261,7 +263,7 @@ make build        # 웹 화면을 빌드하고 bin/에 실행 파일을 만듭�
 ```bash
 devberth serve --fg --no-open   # API 서버 (5190 포트)
 pnpm --dir web dev           # 수정하면 바로 반영되는 개발 화면 (http://localhost:5189)
-make test                    # Go 테스트, 타입 검사, Biome 린트
+make test                    # Go 테스트, 타입 검사, Biome 린트, 화면 테스트
 ```
 
 푸시할 때마다 Linux·macOS·Windows에서 Go 테스트가 돌아갑니다. `v*` 태그를 올리면

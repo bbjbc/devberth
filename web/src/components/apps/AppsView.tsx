@@ -1,4 +1,6 @@
 import { useMemo } from "react";
+import { ErrorBoundary } from "@/components/common/ErrorBoundary";
+import { RenderError } from "@/components/common/RenderError";
 import { usePersistentState } from "@/hooks/usePersistentState";
 import { useT } from "@/i18n";
 import type { App, State } from "@/types";
@@ -87,16 +89,27 @@ export function AppsView({ state, query }: { state: State; query: string }) {
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {apps.map((a) => (
-            <AppCard
+            // One card that cannot render must not take the others with it.
+            <ErrorBoundary
               key={a.name}
-              app={a}
-              units={state.units.filter((u) => u.app === a.name)}
-              apiUnits={apiUnits}
-              roots={state.roots}
-              bind={state.bind}
-              pref={prefs.get(a.name)}
-              setPref={(p) => prefs.set(a.name, p)}
-            />
+              fallback={(error, reset) => (
+                <RenderError
+                  title={t.cardBroken(a.name)}
+                  error={error}
+                  onRetry={reset}
+                />
+              )}
+            >
+              <AppCard
+                app={a}
+                units={state.units.filter((u) => u.app === a.name)}
+                apiUnits={apiUnits}
+                roots={state.roots}
+                bind={state.bind}
+                pref={prefs.get(a.name)}
+                setPref={(p) => prefs.set(a.name, p)}
+              />
+            </ErrorBoundary>
           ))}
         </div>
       )}

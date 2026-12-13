@@ -14,6 +14,14 @@ export function takeTokenFromHash(): void {
 
 export class ApiError extends Error {}
 
+/** Whether a newer devberth release exists, as the running devberth sees it. */
+export interface UpdateInfo {
+  current: string;
+  latest?: string;
+  newer: boolean;
+  url?: string;
+}
+
 /** devberth did not answer at all: it was stopped, or the network is down. */
 export class OfflineError extends ApiError {}
 
@@ -64,6 +72,7 @@ export const api = {
   roots: (body: { add?: string; remove?: string }) =>
     call<{ roots: string[] }>("/api/roots", body),
   shutdown: () => call<unknown>("/api/shutdown", {}),
+  update: () => call<UpdateInfo>("/api/update"),
   pickRoot: (title: string) =>
     call<{ roots: string[]; added?: string; cancelled?: boolean }>(
       "/api/roots/pick",

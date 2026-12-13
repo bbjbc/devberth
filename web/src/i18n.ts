@@ -79,6 +79,12 @@ const en = {
   offlineTitle: "Can't reach devberth",
   offlineBody:
     "Servers it started keep running. Start devberth again on that machine; this page reconnects by itself.",
+  retry: "Try again",
+  cardBroken: (name: string) => `${name} could not be shown`,
+  screenBroken: "This part of the screen could not be shown",
+  updateAvailable: (latest: string, current: string) =>
+    `devberth ${latest} is out (this is ${current}). Update where devberth runs:`,
+  releaseNotes: "Release notes",
 };
 
 const ko: typeof en = {
@@ -160,6 +166,12 @@ const ko: typeof en = {
   offlineTitle: "devberth에 연결할 수 없습니다",
   offlineBody:
     "띄워 둔 앱은 계속 실행 중입니다. 그 컴퓨터에서 devberth를 다시 켜면 이 화면이 저절로 다시 연결됩니다.",
+  retry: "다시 시도",
+  cardBroken: (name: string) => `${name}을(를) 표시할 수 없습니다`,
+  screenBroken: "화면의 이 부분을 표시할 수 없습니다",
+  updateAvailable: (latest: string, current: string) =>
+    `devberth ${latest}이(가) 나왔습니다 (지금 ${current}). devberth가 실행 중인 곳에서 업데이트하세요:`,
+  releaseNotes: "릴리스 노트",
 };
 
 export type Lang = "en" | "ko";

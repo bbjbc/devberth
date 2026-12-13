@@ -90,7 +90,9 @@ own machine.
 
 To move to a newer release later, run `devberth update`: it downloads the archive for your platform,
 checks it against the release's `checksums.txt`, replaces the binary and restarts the screen where it was
-listening. `devberth update --check` only tells you whether there is one.
+listening. `devberth update --check` only tells you whether there is one. The web screen also shows a notice
+when a newer release is out: devberth asks GitHub at most every six hours, and never for a development build or
+with `"update_check": false` in `config.json`.
 
 On the screen, every app is a card. Choose a port (or keep the suggested one) and press **Start**.
 The log opens right away; the card shows the running server with buttons to open it, read its log
@@ -269,7 +271,7 @@ Working on the screen:
 ```bash
 devberth serve --fg --no-open   # API on :5190
 pnpm --dir web dev           # screen with hot reload on http://localhost:5189
-make test                    # Go tests, TypeScript check and Biome lint
+make test                    # Go tests, TypeScript check, Biome lint and screen tests
 ```
 
 Every push runs the Go tests on Linux, macOS and Windows. Pushing a `v*` tag publishes a release with
