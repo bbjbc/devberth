@@ -150,10 +150,13 @@ func cmdServe(args []string) error {
 		url += "#t=" + srv.Token()
 	}
 
-	if up, running := probe(addr, srv.Token()); up {
+	switch running, info := probe(addr, srv.Token()); running {
+	case screenOther:
+		return fmt.Errorf("another program listens on %s; start devberth on another port with --port", addr)
+	case screenDevberth:
 		fmt.Println("devberth is already running:", url)
-		if running.Version != "" && running.Version != version {
-			fmt.Printf("That is devberth %s; this is %s. To switch: devberth quit, then devberth\n", running.Version, version)
+		if info.Version != "" && info.Version != version {
+			fmt.Printf("That is devberth %s; this is %s. To switch: devberth quit, then devberth\n", info.Version, version)
 		}
 		if !*noOpen {
 			openBrowser(url)
@@ -217,7 +220,7 @@ func startBackground(args []string, addr, url string, srv *server.Server, noRoot
 	// The first scan runs before the screen answers, so give large folders time.
 	deadline := time.Now().Add(60 * time.Second)
 	for {
-		if up, _ := probe(addr, srv.Token()); up {
+		if running, _ := probe(addr, srv.Token()); running == screenDevberth {
 			break
 		}
 		select {
@@ -261,8 +264,12 @@ func cmdQuit(args []string) error {
 	if err != nil {
 		return err
 	}
-	if up, _ := probe(addr, tok); !up {
+	switch running, _ := probe(addr, tok); running {
+	case screenNone:
 		fmt.Println("devberth is not running.")
+		return nil
+	case screenOther:
+		fmt.Printf("devberth is not running; another program listens on %s.\n", addr)
 		return nil
 	}
 	req, _ := http.NewRequest(http.MethodPost, localBase(addr)+"/api/shutdown", strings.NewReader("{}"))
@@ -284,7 +291,7 @@ func cmdQuit(args []string) error {
 		return fmt.Errorf("could not stop devberth: %s", e.Error)
 	}
 	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); {
-		if up, _ := probe(addr, tok); !up {
+		if running, _ := probe(addr, tok); running != screenDevberth {
 			fmt.Println(stoppedNote)
 			return nil
 		}
@@ -310,26 +317,55 @@ type screenInfo struct {
 	Listen  string `json:"listen"` // exact host:port; empty before v0.1.4
 }
 
-// probe reports whether a devberth answers at addr, and what it says about itself when it can tell.
-func probe(addr, token string) (up bool, info screenInfo) {
-	req, err := http.NewRequest(http.MethodGet, localBase(addr)+"/api/state", nil)
+// screenState is what listens where the web screen should be.
+type screenState int
+
+const (
+	screenNone     screenState = iota // nothing listens there
+	screenDevberth                    // a devberth screen
+	screenOther                       // something else holds the port
+)
+
+// probeWait bounds how long a screen may take to answer. A screen answers /api/state only
+// after its scan, and a scan at start or after a settings change can take seconds.
+var probeWait = 20 * time.Second
+
+// probe says what listens at addr and, for a devberth, what it says about itself.
+// It first checks that something accepts connections, so "nothing there" is quick, then
+// waits for the answer, so a screen busy scanning is not taken for a missing one.
+func probe(addr, token string) (screenState, screenInfo) {
+	var info screenInfo
+	base := localBase(addr)
+	c, err := net.DialTimeout("tcp", strings.TrimPrefix(base, "http://"), time.Second)
 	if err != nil {
-		return false, info
+		return screenNone, info
+	}
+	c.Close()
+	req, err := http.NewRequest(http.MethodGet, base+"/api/state", nil)
+	if err != nil {
+		return screenOther, info
 	}
 	req.Header.Set("Authorization", "Bearer "+token)
-	resp, err := (&http.Client{Timeout: 700 * time.Millisecond}).Do(req)
+	resp, err := (&http.Client{Timeout: probeWait}).Do(req)
 	if err != nil {
-		return false, info
+		return screenOther, info
 	}
 	defer resp.Body.Close()
-	if resp.StatusCode == http.StatusUnauthorized {
-		return true, info
+	switch resp.StatusCode {
+	case http.StatusOK:
+		if json.NewDecoder(resp.Body).Decode(&info) != nil || info.Version == "" {
+			return screenOther, screenInfo{}
+		}
+		return screenDevberth, info
+	case http.StatusUnauthorized: // a devberth whose token this account does not have
+		var e struct {
+			Error string `json:"error"`
+		}
+		if json.NewDecoder(resp.Body).Decode(&e) == nil && e.Error == "token required" {
+			return screenDevberth, info
+		}
 	}
-	if resp.StatusCode != http.StatusOK {
-		return false, info
-	}
-	_ = json.NewDecoder(resp.Body).Decode(&info)
-	return true, info
+	return screenOther, info
 }
 
 func cmdUpdate(args []string) error {
@@ -394,8 +430,8 @@ func restartScreen(exe string, port int) error {
 	if err != nil {
 		return err
 	}
-	up, info := probe(addr, tok)
-	if !up {
+	running, info := probe(addr, tok)
+	if running != screenDevberth {
 		fmt.Println("Start the screen with: devberth")
 		return nil
 	}
