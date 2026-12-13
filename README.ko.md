@@ -78,6 +78,11 @@ devberth roots add C:\dev
 devberth
 ```
 
+`devberth`는 화면을 백그라운드로 띄우고 바로 프롬프트를 돌려줍니다. 터미널이나 SSH 접속을 닫아도 화면은 계속 떠 있고,
+주소를 잊었으면 `devberth`를 다시 치면 됩니다. 끌 때는 화면의 전원 버튼이나 `devberth quit`을 씁니다.
+화면만 꺼지고, 띄워 둔 서버는 계속 실행됩니다. 팀이 같이 쓰는 서버에서는 `devberth --host 0.0.0.0`으로 켜고,
+출력된 링크를 내 컴퓨터의 브라우저에서 엽니다.
+
 웹 화면에는 앱마다 카드가 하나씩 있습니다. 포트를 고르고(추천 포트를 그대로 써도 됩니다) **실행**을 누르면
 로그 창이 열리고, 카드에 실행 중인 서버가 나타납니다. 거기서 브라우저로 열거나, 로그를 보거나, 종료할 수 있습니다.
 내 컴퓨터에서 쓸 때는 폴더 선택 창으로 폴더를 등록할 수도 있습니다.
@@ -117,7 +122,10 @@ devberth down shop-web            # 종료
 ## CLI
 
 ```text
-devberth [serve] [--host H] [--port P] [--no-open]   웹 화면 열기
+devberth [serve] [--host H] [--port P] [--no-open] [--fg]
+                                                    웹 화면을 백그라운드로 실행
+                                                    (--fg: 지금 터미널에서 실행)
+devberth quit [--port P]                            웹 화면 끄기 (서버는 계속 실행)
 devberth ls [--json]                                찾은 앱과 실행 중인 서버 보기
 devberth up <앱|그룹> [-p 포트] [--wt worktree] [--toggle 이름]... [--link API:포트] [--dry-run]
 devberth down <앱[:포트]|id>                         서버 종료 (이미 꺼진 서버는 기록만 삭제)
@@ -189,6 +197,8 @@ devberth up shop-api --dry-run
 ## 동작 원리
 
 devberth는 systemd 같은 서비스 관리 도구 없이 직접 서버를 관리합니다. 그래서 OS가 달라도 같은 방식으로 동작합니다.
+화면도 `devberth serve --fg`로 아래 헬퍼와 같은 방식으로 터미널에서 떼어 내 실행하고, 출력은 실행 기록 폴더의 `devberth.log`에 남깁니다.
+로그아웃할 때 사용자 프로세스를 모두 끄는 Linux(systemd-logind `KillUserProcesses=yes`)에서는 `loginctl enable-linger`를 한 번 실행해 두세요.
 서버를 하나 실행할 때마다 작은 헬퍼 프로세스(`devberth _run`)가 따로 떠서, 그 서버의 로그와 하위 프로세스를 맡습니다.
 
 - **Linux / macOS**: 헬퍼를 새 세션(`setsid`)으로 띄웁니다. 종료할 때는 프로세스 그룹 전체에 `SIGTERM`을 보내고,
@@ -233,7 +243,7 @@ make build        # 웹 화면을 빌드하고 bin/에 실행 파일을 만듭�
 웹 화면을 개발할 때는 이렇게 띄웁니다.
 
 ```bash
-devberth serve --no-open     # API 서버 (5190 포트)
+devberth serve --fg --no-open   # API 서버 (5190 포트)
 pnpm --dir web dev           # 수정하면 바로 반영되는 개발 화면 (http://localhost:5189)
 make test                    # Go 테스트, 타입 검사, Biome 린트
 ```

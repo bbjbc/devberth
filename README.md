@@ -81,6 +81,12 @@ devberth roots add C:\dev
 devberth
 ```
 
+`devberth` starts the screen in the background and gives the prompt back, so you can close the terminal
+or the SSH session; the screen keeps running. Run `devberth` again to get its address back.
+Stop it with the power button on the screen or `devberth quit` — servers you started keep running.
+On a server your team shares, start it with `devberth --host 0.0.0.0` and open the printed link from your
+own machine.
+
 On the screen, every app is a card. Choose a port (or keep the suggested one) and press **Start**.
 The log opens right away; the card shows the running server with buttons to open it, read its log
 or stop it. On your own machine you can also add folders with the system folder picker.
@@ -121,7 +127,10 @@ framework or override a built-in one with the same `id`.
 ## CLI
 
 ```text
-devberth [serve] [--host H] [--port P] [--no-open]   open the web screen
+devberth [serve] [--host H] [--port P] [--no-open] [--fg]
+                                                    start the web screen in the background
+                                                    (--fg: stay in this terminal)
+devberth quit [--port P]                            stop the web screen (servers keep running)
 devberth ls [--json]                                list apps and running servers
 devberth up <app|group> [-p PORT] [--wt WORKTREE] [--toggle NAME]... [--link API:PORT] [--dry-run]
 devberth down <app[:port]|id>                       stop a server (or forget a dead one)
@@ -194,6 +203,9 @@ CLI link to this machine's LAN address; set `public_host` to use another name:
 ## How it works
 
 devberth does not depend on systemd or any other service manager, so it behaves the same everywhere.
+The screen itself runs as `devberth serve --fg`, detached from the terminal the same way as the helpers
+below; its output goes to `devberth.log` in the run records folder. Some Linux systems stop every process of a
+user at logout (systemd-logind `KillUserProcesses=yes`); there, run `loginctl enable-linger` once.
 Each server runs under a small detached helper (`devberth _run`) that owns its log and process tree:
 
 - **Linux / macOS** — the helper starts a new session (`setsid`); stopping signals the whole process
@@ -236,7 +248,7 @@ A plain `go build ./cmd/devberth` also works — the CLI is complete, and the br
 Working on the screen:
 
 ```bash
-devberth serve --no-open     # API on :5190
+devberth serve --fg --no-open   # API on :5190
 pnpm --dir web dev           # screen with hot reload on http://localhost:5189
 make test                    # Go tests, TypeScript check and Biome lint
 ```
