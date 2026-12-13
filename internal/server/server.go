@@ -22,6 +22,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/bbjbc/devberth/internal/config"
@@ -31,6 +32,7 @@ import (
 	"github.com/bbjbc/devberth/internal/picker"
 	"github.com/bbjbc/devberth/internal/procinfo"
 	"github.com/bbjbc/devberth/internal/supervisor"
+	"github.com/bbjbc/devberth/internal/update"
 	"github.com/bbjbc/devberth/web"
 )
 
@@ -43,6 +45,12 @@ type Server struct {
 	static       http.Handler
 	quit         func() // set by the process serving the screen; nil means quitting is not offered
 	listen       string // address the screen listens on, so an update can start it the same way
+
+	// The newest release, asked of GitHub at most every updateEvery (see handleUpdate).
+	latest  func() (*update.Release, error)
+	updMu   sync.Mutex
+	updAt   time.Time
+	updLast updateView
 }
 
 // New prepares a server. The token is created on first use and stored with 0600 permissions.
@@ -51,12 +59,14 @@ func New(eng *engine.Engine, version string) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
+	gh := &update.Client{UserAgent: "devberth/" + version, HTTP: &http.Client{Timeout: 10 * time.Second}}
 	return &Server{
 		eng:          eng,
 		token:        tok,
 		requireToken: !isLoopbackHost(eng.Settings().Host),
 		version:      version,
 		static:       http.FileServerFS(web.FS()),
+		latest:       gh.Latest,
 	}, nil
 }
 
@@ -109,6 +119,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/roots", s.handleRoots)
 	mux.HandleFunc("POST /api/roots/pick", s.handlePickRoot)
 	mux.HandleFunc("POST /api/shutdown", s.handleShutdown)
+	mux.HandleFunc("GET /api/update", s.handleUpdate)
 	mux.HandleFunc("GET /{$}", s.handleIndex)
 	mux.HandleFunc("GET /assets/", s.handleIndex)
 	mux.HandleFunc("GET /favicon.svg", s.handleIndex)
@@ -249,6 +260,44 @@ func (s *Server) handleState(w http.ResponseWriter, _ *http.Request) {
 	if v.Roots == nil {
 		v.Roots = []string{} // first run: no folders yet
 	}
+	writeJSON(w, v)
+}
+
+type updateView struct {
+	Current string `json:"current"`
+	Latest  string `json:"latest,omitempty"`
+	Newer   bool   `json:"newer"`
+	URL     string `json:"url,omitempty"`
+}
+
+const (
+	updateEvery = 6 * time.Hour // how long a successful answer from GitHub is kept
+	updateRetry = time.Hour     // how long after a failed one to ask again
+)
+
+// handleUpdate tells the screen whether a newer release exists. It asks GitHub only for a
+// released build with update_check on, and at most every updateEvery; a failure (offline,
+// a server without internet access) just means no notice.
+func (s *Server) handleUpdate(w http.ResponseWriter, _ *http.Request) {
+	v := updateView{Current: s.version}
+	if !update.IsRelease(s.version) || !s.eng.Settings().CheckUpdates() {
+		writeJSON(w, v)
+		return
+	}
+	s.updMu.Lock()
+	if s.updAt.IsZero() || time.Since(s.updAt) > updateEvery {
+		if r, err := s.latest(); err != nil {
+			log.Printf("update check: %v", err)
+			s.updAt = time.Now().Add(updateRetry - updateEvery)
+		} else {
+			s.updLast = updateView{Latest: r.Tag, URL: r.URL}
+			s.updAt = time.Now()
+		}
+	}
+	last := s.updLast
+	s.updMu.Unlock()
+	v.Latest, v.URL = last.Latest, last.URL
+	v.Newer = update.Newer(last.Latest, s.version)
 	writeJSON(w, v)
 }
 

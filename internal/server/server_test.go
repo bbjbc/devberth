@@ -2,6 +2,7 @@ package server
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -11,6 +12,7 @@ import (
 	"time"
 
 	"github.com/bbjbc/devberth/internal/engine"
+	"github.com/bbjbc/devberth/internal/update"
 )
 
 // newTestServer builds a server over empty settings in temporary folders.
@@ -116,5 +118,85 @@ func TestStateListsAreNeverNull(t *testing.T) {
 		if _, ok := v[k].([]any); !ok {
 			t.Errorf("%s is %v, want a list", k, v[k])
 		}
+	}
+}
+
+func getUpdate(t *testing.T, s *Server) updateView {
+	t.Helper()
+	w := httptest.NewRecorder()
+	s.Handler().ServeHTTP(w, httptest.NewRequest(http.MethodGet, "http://127.0.0.1:5190/api/update", nil))
+	if w.Code != http.StatusOK {
+		t.Fatalf("status %d", w.Code)
+	}
+	var v updateView
+	if err := json.Unmarshal(w.Body.Bytes(), &v); err != nil {
+		t.Fatal(err)
+	}
+	return v
+}
+
+func TestUpdateNoticeAsksGitHubOnceAndCompares(t *testing.T) {
+	s := newTestServer(t, "")
+	s.version = "v0.1.7"
+	calls := 0
+	s.latest = func() (*update.Release, error) {
+		calls++
+		return &update.Release{Tag: "v0.1.8", URL: "https://example.invalid/v0.1.8"}, nil
+	}
+	v := getUpdate(t, s)
+	if !v.Newer || v.Latest != "v0.1.8" || v.Current != "v0.1.7" || v.URL == "" {
+		t.Fatalf("got %+v", v)
+	}
+	getUpdate(t, s)
+	if calls != 1 {
+		t.Fatalf("GitHub asked %d times, want once (the answer is kept)", calls)
+	}
+}
+
+func TestUpdateNoticeWhenUpToDateOrOffline(t *testing.T) {
+	s := newTestServer(t, "")
+	s.version = "v0.1.8"
+	s.latest = func() (*update.Release, error) { return &update.Release{Tag: "v0.1.8"}, nil }
+	if v := getUpdate(t, s); v.Newer {
+		t.Fatalf("up to date: got %+v", v)
+	}
+
+	s = newTestServer(t, "")
+	s.version = "v0.1.7"
+	s.latest = func() (*update.Release, error) { return nil, errors.New("offline") }
+	if v := getUpdate(t, s); v.Newer || v.Latest != "" {
+		t.Fatalf("offline: got %+v", v)
+	}
+}
+
+func TestUpdateNoticeDoesNotAskForDevBuildsOrWhenOff(t *testing.T) {
+	asked := func() (*update.Release, error) {
+		t.Error("GitHub must not be asked")
+		return nil, errors.New("no")
+	}
+	s := newTestServer(t, "")
+	s.version = "dev"
+	s.latest = asked
+	if v := getUpdate(t, s); v.Newer {
+		t.Fatalf("dev build: %+v", v)
+	}
+
+	cfg := t.TempDir()
+	t.Setenv("DEVBERTH_CONFIG_DIR", cfg)
+	t.Setenv("DEVBERTH_STATE_DIR", t.TempDir())
+	if err := os.WriteFile(filepath.Join(cfg, "config.json"), []byte(`{"update_check": false}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	eng, err := engine.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err = New(eng, "v0.1.7")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.latest = asked
+	if v := getUpdate(t, s); v.Newer {
+		t.Fatalf("update_check off: %+v", v)
 	}
 }

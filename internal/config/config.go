@@ -60,7 +60,12 @@ type Settings struct {
 	// PublicHost is the host name other machines reach this one by. It fills {host} in links
 	// and CORS origins when a server is started without a browser request (CLI, agents).
 	PublicHost string `json:"public_host,omitempty"`
+	// UpdateCheck lets the web screen ask GitHub whether a newer release exists (default on).
+	UpdateCheck *bool `json:"update_check,omitempty"`
 }
+
+// CheckUpdates reports whether the web screen may look for a newer release.
+func (s *Settings) CheckUpdates() bool { return s.UpdateCheck == nil || *s.UpdateCheck }
 
 // SettingsPath is the personal settings file location.
 func SettingsPath() string { return filepath.Join(paths.ConfigDir(), "config.json") }
