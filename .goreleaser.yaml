@@ -40,9 +40,11 @@ snapshot:
   version_template: "{{ incpatch .Version }}-snapshot"
 
 # Release notes are written by hand in .github/release-notes/<tag>.md and passed with
-# --release-notes by the release workflow, so no changelog is generated from commits.
+# --release-notes by the release workflow; given that flag, GoReleaser does not generate a
+# changelog from commits. Do not set "disable: true" here: the notes file is read by the
+# changelog step, so disabling it publishes an empty release body.
 changelog:
-  disable: true
+  use: git
 
 release:
   name_template: "devberth {{ .Tag }}"
