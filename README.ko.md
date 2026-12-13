@@ -103,10 +103,10 @@ devberth down shop-web            # 종료
 
 | 레시피    | 이런 프로젝트를 찾습니다                              | 기본 포트   |
 |-----------|-------------------------------------------------------|-------------|
-| Next.js   | `dev` 스크립트에 `next`가 있음                        | 3000–3009   |
+| Next.js   | `dev`나 `docs:dev` 스크립트에 `next`가 있음             | 3000–3009   |
 | Vite      | `dev` 스크립트에 `vite`가 있음                        | 5196–5205   |
 | VitePress | `dev`나 `docs:dev` 스크립트에 `vitepress`가 있음        | 5210–5219   |
-| Astro     | `dev` 스크립트에 `astro`가 있음                       | 4321–4330   |
+| Astro     | `dev`나 `docs:dev` 스크립트에 `astro`가 있음            | 4321–4330   |
 | Storybook | `storybook` 스크립트에 `storybook dev`가 있음         | 6006–6015   |
 | FastAPI   | `app/main.py` 또는 `main.py`에 `FastAPI(`가 있음      | 8000–8009   |
 | Node      | `dev` 스크립트가 `node` / `nodemon` / `tsx` / `bun`으로 실행됨 | 3100–3109 |
@@ -117,6 +117,7 @@ devberth down shop-web            # 종료
 - `node_modules`가 없으면 패키지를 먼저 설치하고 실행합니다.
 - `uv`로 실행할 Python 버전은 `Dockerfile`을 보고 정합니다. `.python-version` 파일이 있으면 그 버전을 씁니다.
 - FastAPI 앱에 `pyproject.toml`이 없고 `requirements.txt`만 있으면, `uv`가 그 패키지를 설치하고 실행합니다.
+- VitePress 사이트가 설정 파일에 포트를 고정해 두었으면(`vite: { server: { port } }`) 그 포트를 씁니다. VitePress에서는 이 설정이 `--port`보다 우선하기 때문입니다.
 - `turbo`, `concurrently`처럼 여러 앱을 한꺼번에 띄우는 스크립트나, `tsup --watch` 같은 라이브러리 빌드 스크립트는 앱으로 치지 않습니다.
 - `.env`에 `VITE_API_URL` 같은 변수가 있으면, 카드에 API를 고르는 칸이 생깁니다.
 

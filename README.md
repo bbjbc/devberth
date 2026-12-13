@@ -108,10 +108,10 @@ devberth down shop-web            # stop it
 
 | Recipe    | Detected by                                     | Default ports |
 |-----------|-------------------------------------------------|---------------|
-| Next.js   | `next` in the `dev` script                      | 3000–3009     |
+| Next.js   | `next` in the `dev` or `docs:dev` script        | 3000–3009     |
 | Vite      | `vite` in the `dev` script                      | 5196–5205     |
 | VitePress | `vitepress` in the `dev` or `docs:dev` script   | 5210–5219     |
-| Astro     | `astro` in the `dev` script                     | 4321–4330     |
+| Astro     | `astro` in the `dev` or `docs:dev` script       | 4321–4330     |
 | Storybook | `storybook dev` in the `storybook` script       | 6006–6015     |
 | FastAPI   | `FastAPI(` in `app/main.py` or `main.py`        | 8000–8009     |
 | Node      | `node` / `nodemon` / `tsx` / `bun` in `dev`     | 3100–3109     |
@@ -122,6 +122,7 @@ Along the way devberth also:
 - runs the install step first when `node_modules` is missing;
 - reads the Python version for `uv` from your `Dockerfile` (unless `.python-version` exists);
 - installs a FastAPI app's `requirements.txt` through `uv` when there is no `pyproject.toml` for it;
+- uses the port a VitePress site pins in its config (`vite: { server: { port } }`), since VitePress lets it win over `--port`;
 - skips scripts that start several apps at once or only watch-build a library
   (`turbo`, `concurrently`, `tsup --watch`, …);
 - offers an API link when a `.env` file has a variable like `VITE_API_URL`.

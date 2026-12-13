@@ -214,7 +214,7 @@ func group(cands []candidate) []*App {
 				RelDir:           filepath.ToSlash(rel),
 				Cmd:              c.Cmd,
 				Env:              c.Env,
-				Ports:            c.Recipe.PortRange(),
+				Ports:            portsOf(c),
 				Install:          c.Install,
 				InstallIfMissing: c.InstallIfMissing,
 				Toggles:          c.Toggles,
@@ -261,6 +261,14 @@ func group(cands []candidate) []*App {
 		out = append(out, a)
 	}
 	return out
+}
+
+// portsOf is the app's port range: the port it pins in its own config, else the recipe's range.
+func portsOf(c candidate) [2]int {
+	if c.Ports[0] != 0 {
+		return c.Ports
+	}
+	return c.Recipe.PortRange()
 }
 
 func baseName(c candidate, a *App) string {

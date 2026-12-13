@@ -47,6 +47,7 @@ type Recipe struct {
 	Install          string                `yaml:"install"`
 	LinkFromEnv      string                `yaml:"link_from_env"`
 	PythonFrom       string                `yaml:"python_from"`
+	PortFrom         *PortFrom             `yaml:"port_from"`
 	TogglesFromCode  map[string]ToggleRule `yaml:"toggles_from_code"`
 
 	Source string `yaml:"-"` // where the recipe came from (for error messages)
@@ -54,6 +55,7 @@ type Recipe struct {
 	scriptRe *regexp.Regexp
 	fileRe   *regexp.Regexp
 	linkRe   *regexp.Regexp
+	portRe   *regexp.Regexp
 }
 
 // Match says when a folder holds this kind of app.
@@ -63,10 +65,19 @@ type Match struct {
 	Script   *ScriptMatch `yaml:"script"`   // package.json script check
 }
 
-// ScriptMatch checks one package.json script.
+// ScriptMatch checks package.json scripts. Name is one script name or a list; the first
+// listed script that exists, matches and is not taken by an earlier recipe is used, and
+// "{run}" in the recipe's run command starts that script.
 type ScriptMatch struct {
-	Name    string `yaml:"name"`
-	Pattern string `yaml:"pattern"` // regexp
+	Name    StringList `yaml:"name"`
+	Pattern string     `yaml:"pattern"` // regexp
+}
+
+// PortFrom reads a port the app pins in its own config file. Some tools let that setting
+// win over the --port devberth passes (VitePress does), so devberth must use the same port.
+type PortFrom struct {
+	File    StringList `yaml:"file"`    // candidate config files, first existing one wins
+	Pattern string     `yaml:"pattern"` // regexp whose first group is the port
 }
 
 // ToggleRule adds a toggle when the pattern appears in the app's source files.
@@ -86,6 +97,9 @@ type Set struct {
 
 // ScriptRe returns the compiled script pattern (nil when the recipe has no script check).
 func (r *Recipe) ScriptRe() *regexp.Regexp { return r.scriptRe }
+
+// PortRe returns the compiled port_from pattern (nil when the recipe has none).
+func (r *Recipe) PortRe() *regexp.Regexp { return r.portRe }
 
 // FileRe returns the compiled file content pattern (nil when not set).
 func (r *Recipe) FileRe() *regexp.Regexp { return r.fileRe }
@@ -125,7 +139,7 @@ func (r *Recipe) compile() error {
 	}
 	var err error
 	if r.Match.Script != nil {
-		if r.Match.Script.Name == "" {
+		if len(r.Match.Script.Name) == 0 {
 			return fmt.Errorf("%s: recipe %q: match.script needs a name", r.Source, r.ID)
 		}
 		if r.scriptRe, err = regexp.Compile(orAny(r.Match.Script.Pattern)); err != nil {
@@ -135,6 +149,17 @@ func (r *Recipe) compile() error {
 	if r.Match.Contains != "" {
 		if r.fileRe, err = regexp.Compile(r.Match.Contains); err != nil {
 			return fmt.Errorf("%s: recipe %q: contains: %w", r.Source, r.ID, err)
+		}
+	}
+	if r.PortFrom != nil {
+		if len(r.PortFrom.File) == 0 || r.PortFrom.Pattern == "" {
+			return fmt.Errorf("%s: recipe %q: port_from needs file and pattern", r.Source, r.ID)
+		}
+		if r.portRe, err = regexp.Compile(r.PortFrom.Pattern); err != nil {
+			return fmt.Errorf("%s: recipe %q: port_from: %w", r.Source, r.ID, err)
+		}
+		if r.portRe.NumSubexp() < 1 {
+			return fmt.Errorf("%s: recipe %q: port_from pattern needs a group for the port", r.Source, r.ID)
 		}
 	}
 	if r.LinkFromEnv != "" {

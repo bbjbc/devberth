@@ -3,9 +3,22 @@ label: VitePress
 kind: web
 match:
   file: package.json
-  script: { name: dev, pattern: '(^|\s|/)vitepress(\s|$)' }
-# VitePress passes its options on to Vite's dev server, so --host works although its CLI help omits it.
-run: "{run:dev} --port {port} --host {bind} --strictPort"
+  # "docs:dev" is the layout from the VitePress guide: docs next to the app's own scripts.
+  script: { name: [dev, "docs:dev"], pattern: '(^|\s|/)vitepress(\s|$)' }
+# VitePress hands its options to Vite's dev server, so --host works although its CLI help omits it.
+run: "{run} --port {port} --host {bind} --strictPort"
 ports: [5210, 5219]
+# A port set in the site's config (vite: { server: { port } }) wins over --port, so use that one.
+port_from:
+  file:
+    - .vitepress/config.ts
+    - .vitepress/config.mts
+    - .vitepress/config.js
+    - .vitepress/config.mjs
+    - docs/.vitepress/config.ts
+    - docs/.vitepress/config.mts
+    - docs/.vitepress/config.js
+    - docs/.vitepress/config.mjs
+  pattern: 'server\s*:\s*\{[^}]*?\bport\s*:\s*(\d+)'
 install_if_missing: node_modules
 install: "{pm} install"

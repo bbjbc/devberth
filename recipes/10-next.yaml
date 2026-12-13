@@ -3,8 +3,8 @@ label: Next.js
 kind: web
 match:
   file: package.json
-  script: { name: dev, pattern: '(^|\s|/)next(\s|$)' }
-run: "{run:dev} --port {port} --hostname {bind}"
+  script: { name: [dev, "docs:dev"], pattern: '(^|\s|/)next(\s|$)' }
+run: "{run} --port {port} --hostname {bind}"
 ports: [3000, 3009]
 install_if_missing: node_modules
 install: "{pm} install"

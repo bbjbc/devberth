@@ -196,6 +196,9 @@ func TestScanFindsVitePress(t *testing.T) {
 		`{"name":"charts-monorepo","scripts":{"docs:dev":"pnpm --filter @charts/site dev","build":"pnpm -r build"}}`)
 	write(t, filepath.Join(mono, "pnpm-lock.yaml"), "")
 	write(t, filepath.Join(mono, "site", "package.json"), `{"name":"@charts/site","scripts":{"dev":"vitepress dev"}}`)
+	// The site pins its port in its config; VitePress lets that win over --port.
+	write(t, filepath.Join(mono, "site", ".vitepress", "config.ts"),
+		"export default defineConfig({\n  vite: {\n    server: { port: 5310 },\n  },\n})\n")
 	// The layout from the VitePress guide: docs next to the app, started with "docs:dev".
 	write(t, filepath.Join(root, "guide", "package.json"),
 		`{"name":"guide","scripts":{"docs:dev":"vitepress dev docs","dev":"node server.js"}}`)
@@ -204,20 +207,52 @@ func TestScanFindsVitePress(t *testing.T) {
 	write(t, filepath.Join(root, "web", "package.json"), `{"name":"web","scripts":{"dev":"vite"}}`)
 
 	res := scan(t, root)
-	byRecipe := map[string][]*App{}
+	byDir := map[string]*App{}
 	for _, a := range res.Apps {
-		byRecipe[a.Recipe] = append(byRecipe[a.Recipe], a)
+		byDir[filepath.Base(a.Worktrees[0].Dir)+"/"+a.Recipe] = a
 	}
-	if got := byRecipe["vitepress"]; len(got) != 1 || got[0].Cmd != "pnpm run dev --port {port} --host {bind} --strictPort" {
-		t.Fatalf("vitepress apps: %+v", got)
+	site := byDir["site/vitepress"]
+	if site == nil || site.Cmd != "pnpm run dev --port {port} --host {bind} --strictPort" {
+		t.Fatalf("site: %+v (apps %v)", site, byDirKeys(byDir))
 	}
-	if got := byRecipe["vitepress-docs"]; len(got) != 1 || got[0].Cmd != "npm run docs:dev -- --port {port} --host {bind} --strictPort" {
-		t.Fatalf("vitepress-docs apps: %+v", got)
+	if site.Ports != [2]int{5310, 5310} {
+		t.Fatalf("site should use the port pinned in its config, got %v", site.Ports)
 	}
-	if got := byRecipe["vite"]; len(got) != 1 || got[0].Name != "web" {
-		t.Fatalf("vite apps: %+v", got)
+	guide := byDir["guide/vitepress"]
+	if guide == nil || guide.Cmd != "npm run docs:dev -- --port {port} --host {bind} --strictPort" {
+		t.Fatalf("guide docs: %+v", guide)
 	}
-	if got := byRecipe["node"]; len(got) != 1 {
-		t.Fatalf("guide's own node dev server should still be found: %+v", byRecipe)
+	if guide.Ports != [2]int{5210, 5219} {
+		t.Fatalf("guide has no pinned port, want the recipe range, got %v", guide.Ports)
 	}
+	if byDir["guide/node"] == nil {
+		t.Fatalf("guide's own node dev server should still be found: %v", byDirKeys(byDir))
+	}
+	if web := byDir["web/vite"]; web == nil {
+		t.Fatalf("plain vite app missing: %v", byDirKeys(byDir))
+	}
+	if len(res.Apps) != 4 {
+		t.Fatalf("want 4 apps, got %v", byDirKeys(byDir))
+	}
+}
+
+func TestScanUsesDocsDevScript(t *testing.T) {
+	root := t.TempDir()
+	// A library whose only dev server is its documentation site, started with "docs:dev".
+	write(t, filepath.Join(root, "lib", "package.json"),
+		`{"name":"lib","scripts":{"build":"tsc","docs:dev":"next dev"}}`)
+	write(t, filepath.Join(root, "lib", "pnpm-lock.yaml"), "")
+	res := scan(t, root)
+	if len(res.Apps) != 1 || res.Apps[0].Recipe != "next" ||
+		res.Apps[0].Cmd != "pnpm run docs:dev --port {port} --hostname {bind}" {
+		t.Fatalf("apps: %+v", res.Apps)
+	}
+}
+
+func byDirKeys(m map[string]*App) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	return out
 }

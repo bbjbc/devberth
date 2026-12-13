@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/bbjbc/devberth/internal/config"
@@ -27,6 +28,7 @@ type candidate struct {
 	InstallIfMissing string
 	Toggles          map[string]map[string]string
 	Link             *config.Link
+	Ports            [2]int // a port the app pins in its config (port_from); zero when none
 }
 
 type packageJSON struct {
@@ -73,17 +75,25 @@ func detect(dir, stopAt string, set *recipes.Set) []candidate {
 		if file == "" {
 			continue
 		}
+		run := r.Run
 		if r.Match.Script != nil {
 			p := loadPkg()
 			if p == nil {
 				continue
 			}
-			name := r.Match.Script.Name
-			script, ok := p.Scripts[name]
-			if !ok || claimed[name] || set.Excluded(script) || !r.ScriptRe().MatchString(script) {
+			name := ""
+			for _, n := range r.Match.Script.Name {
+				script, ok := p.Scripts[n]
+				if ok && !claimed[n] && !set.Excluded(script) && r.ScriptRe().MatchString(script) {
+					name = n
+					break
+				}
+			}
+			if name == "" {
 				continue
 			}
 			claimed[name] = true
+			run = strings.ReplaceAll(run, "{run}", "{run:"+name+"}")
 		}
 		if re := r.FileRe(); re != nil {
 			b, err := os.ReadFile(filepath.Join(dir, file))
@@ -101,7 +111,7 @@ func detect(dir, stopAt string, set *recipes.Set) []candidate {
 			"python_flag": "",
 			"python_deps": "",
 		}
-		usesNode := strings.Contains(r.Run, "{pm}") || strings.Contains(r.Run, "{run:") || strings.Contains(r.Install, "{pm}")
+		usesNode := strings.Contains(run, "{pm}") || strings.Contains(run, "{run:") || strings.Contains(r.Install, "{pm}")
 		pm := "npm"
 		if usesNode {
 			pm = packageManager(dir, stopAt, loadPkg())
@@ -111,11 +121,14 @@ func detect(dir, stopAt string, set *recipes.Set) []candidate {
 				vars["python_flag"] = " --python " + v
 			}
 		}
-		if strings.Contains(r.Run, "{python_deps}") || strings.Contains(r.Install, "{python_deps}") {
+		if strings.Contains(run, "{python_deps}") || strings.Contains(r.Install, "{python_deps}") {
 			vars["python_deps"] = pythonDeps(dir, stopAt)
 		}
 		expand := func(s string) string { return expandDetect(s, pm, vars) }
-		c.Cmd = expand(r.Run)
+		c.Cmd = expand(run)
+		if re := r.PortRe(); re != nil {
+			c.Ports = pinnedPort(dir, r.PortFrom.File, re)
+		}
 		c.Install = expand(r.Install)
 		if len(r.Env) > 0 {
 			c.Env = map[string]string{}
@@ -132,6 +145,27 @@ func detect(dir, stopAt string, set *recipes.Set) []candidate {
 		out = append(out, c)
 	}
 	return out
+}
+
+// pinnedPort reads the port an app fixes in its own config file, if any.
+func pinnedPort(dir string, files []string, re *regexp.Regexp) [2]int {
+	f := firstFile(dir, files)
+	if f == "" {
+		return [2]int{}
+	}
+	b, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(f)))
+	if err != nil {
+		return [2]int{}
+	}
+	m := re.FindSubmatch(b)
+	if m == nil {
+		return [2]int{}
+	}
+	p, err := strconv.Atoi(string(m[1]))
+	if err != nil || p <= 0 || p > 65535 {
+		return [2]int{}
+	}
+	return [2]int{p, p}
 }
 
 func firstFile(dir string, names []string) string {
@@ -152,6 +186,7 @@ func moduleName(file string) string {
 var runRe = regexp.MustCompile(`\{run:([A-Za-z0-9:_.\-]+)\}`)
 
 // expandDetect fills the placeholders known at scan time: {pm}, {run:script}, {module}, {python_flag}, {python_deps}.
+// A bare {run} has already been turned into {run:<the script that matched>}.
 // Launch-time placeholders such as {port} are left alone.
 func expandDetect(s, pm string, vars map[string]string) string {
 	s = runRe.ReplaceAllStringFunc(s, func(m string) string {
