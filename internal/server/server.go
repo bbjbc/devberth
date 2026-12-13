@@ -41,6 +41,7 @@ type Server struct {
 	requireToken bool
 	version      string
 	static       http.Handler
+	quit         func() // set by the process serving the screen; nil means quitting is not offered
 }
 
 // New prepares a server. The token is created on first use and stored with 0600 permissions.
@@ -60,6 +61,10 @@ func New(eng *engine.Engine, version string) (*Server, error) {
 
 // Token returns the access token.
 func (s *Server) Token() string { return s.token }
+
+// OnQuit sets what POST /api/shutdown does: stop the process serving the screen.
+// Servers started from the screen keep running either way.
+func (s *Server) OnQuit(f func()) { s.quit = f }
 
 // RequiresToken reports whether API calls need the token.
 func (s *Server) RequiresToken() bool { return s.requireToken }
@@ -99,6 +104,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/logs", s.handleLogs)
 	mux.HandleFunc("POST /api/roots", s.handleRoots)
 	mux.HandleFunc("POST /api/roots/pick", s.handlePickRoot)
+	mux.HandleFunc("POST /api/shutdown", s.handleShutdown)
 	mux.HandleFunc("GET /{$}", s.handleIndex)
 	mux.HandleFunc("GET /assets/", s.handleIndex)
 	mux.HandleFunc("GET /favicon.svg", s.handleIndex)
@@ -232,6 +238,19 @@ func (s *Server) handleState(w http.ResponseWriter, _ *http.Request) {
 		v.Units = []*supervisor.Unit{}
 	}
 	writeJSON(w, v)
+}
+
+// handleShutdown answers first, then stops devberth, so the caller sees the request succeed.
+func (s *Server) handleShutdown(w http.ResponseWriter, _ *http.Request) {
+	if s.quit == nil {
+		writeErr(w, http.StatusNotImplemented, errors.New("this devberth cannot be stopped from here"))
+		return
+	}
+	writeJSON(w, map[string]bool{"ok": true})
+	if f, ok := w.(http.Flusher); ok {
+		f.Flush()
+	}
+	go s.quit()
 }
 
 func (s *Server) handleRescan(w http.ResponseWriter, _ *http.Request) {
