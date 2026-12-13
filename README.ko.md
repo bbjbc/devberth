@@ -44,7 +44,7 @@
 
 ## 주요 기능
 
-- **설정 없이 찾기**: Next.js, Vite, Astro, Storybook, Node 서버, FastAPI 프로젝트를 자동으로 찾습니다.
+- **설정 없이 찾기**: Next.js, Vite, VitePress, Astro, Storybook, Node 서버, FastAPI 프로젝트를 자동으로 찾습니다.
   감지 규칙은 YAML 파일(레시피)이라서, 새 프레임워크는 레시피 파일 하나만 추가하면 됩니다.
 - **worktree 지원**: 같은 앱이 여러 worktree에 있으면 카드 하나로 합쳐 보여 주고, 실행할 worktree를 고를 수 있습니다.
 - **포트 자동 배정**: 앱마다 쓸 포트 범위가 있고, 그중 비어 있는 포트로 실행합니다.
@@ -105,6 +105,7 @@ devberth down shop-web            # 종료
 |-----------|-------------------------------------------------------|-------------|
 | Next.js   | `dev` 스크립트에 `next`가 있음                        | 3000–3009   |
 | Vite      | `dev` 스크립트에 `vite`가 있음                        | 5196–5205   |
+| VitePress | `dev`나 `docs:dev` 스크립트에 `vitepress`가 있음        | 5210–5219   |
 | Astro     | `dev` 스크립트에 `astro`가 있음                       | 4321–4330   |
 | Storybook | `storybook` 스크립트에 `storybook dev`가 있음         | 6006–6015   |
 | FastAPI   | `app/main.py` 또는 `main.py`에 `FastAPI(`가 있음      | 8000–8009   |

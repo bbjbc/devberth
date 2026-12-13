@@ -1,0 +1,11 @@
+# The layout from the VitePress guide: "docs:dev": "vitepress dev docs" next to the app's own scripts.
+id: vitepress-docs
+label: VitePress
+kind: web
+match:
+  file: package.json
+  script: { name: "docs:dev", pattern: '(^|\s|/)vitepress(\s|$)' }
+run: "{run:docs:dev} --port {port} --host {bind} --strictPort"
+ports: [5210, 5219]
+install_if_missing: node_modules
+install: "{pm} install"

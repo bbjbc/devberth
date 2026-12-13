@@ -43,7 +43,7 @@ It is one binary with a small web screen and a CLI, for your laptop or a server 
 
 ## Features
 
-- **Finds apps with zero config** — Next.js, Vite, Astro, Storybook, Node servers and FastAPI.
+- **Finds apps with zero config** — Next.js, Vite, VitePress, Astro, Storybook, Node servers and FastAPI.
   Detection rules are plain YAML recipes, so supporting a new framework is one file.
 - **Knows about git worktrees** — the same app checked out in several worktrees shows up once,
   with a worktree picker.
@@ -110,6 +110,7 @@ devberth down shop-web            # stop it
 |-----------|-------------------------------------------------|---------------|
 | Next.js   | `next` in the `dev` script                      | 3000–3009     |
 | Vite      | `vite` in the `dev` script                      | 5196–5205     |
+| VitePress | `vitepress` in the `dev` or `docs:dev` script   | 5210–5219     |
 | Astro     | `astro` in the `dev` script                     | 4321–4330     |
 | Storybook | `storybook dev` in the `storybook` script       | 6006–6015     |
 | FastAPI   | `FastAPI(` in `app/main.py` or `main.py`        | 8000–8009     |

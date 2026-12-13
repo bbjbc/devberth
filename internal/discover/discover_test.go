@@ -187,3 +187,37 @@ func TestFastAPIDependencies(t *testing.T) {
 		})
 	}
 }
+
+func TestScanFindsVitePress(t *testing.T) {
+	root := t.TempDir()
+	// A monorepo whose docs site has its own "dev"; the root only forwards to it with --filter.
+	mono := filepath.Join(root, "charts")
+	write(t, filepath.Join(mono, "package.json"),
+		`{"name":"charts-monorepo","scripts":{"docs:dev":"pnpm --filter @charts/site dev","build":"pnpm -r build"}}`)
+	write(t, filepath.Join(mono, "pnpm-lock.yaml"), "")
+	write(t, filepath.Join(mono, "site", "package.json"), `{"name":"@charts/site","scripts":{"dev":"vitepress dev"}}`)
+	// The layout from the VitePress guide: docs next to the app, started with "docs:dev".
+	write(t, filepath.Join(root, "guide", "package.json"),
+		`{"name":"guide","scripts":{"docs:dev":"vitepress dev docs","dev":"node server.js"}}`)
+	write(t, filepath.Join(root, "guide", "package-lock.json"), "{}")
+	// Plain Vite must not be taken for VitePress, nor the other way round.
+	write(t, filepath.Join(root, "web", "package.json"), `{"name":"web","scripts":{"dev":"vite"}}`)
+
+	res := scan(t, root)
+	byRecipe := map[string][]*App{}
+	for _, a := range res.Apps {
+		byRecipe[a.Recipe] = append(byRecipe[a.Recipe], a)
+	}
+	if got := byRecipe["vitepress"]; len(got) != 1 || got[0].Cmd != "pnpm run dev --port {port} --host {bind} --strictPort" {
+		t.Fatalf("vitepress apps: %+v", got)
+	}
+	if got := byRecipe["vitepress-docs"]; len(got) != 1 || got[0].Cmd != "npm run docs:dev -- --port {port} --host {bind} --strictPort" {
+		t.Fatalf("vitepress-docs apps: %+v", got)
+	}
+	if got := byRecipe["vite"]; len(got) != 1 || got[0].Name != "web" {
+		t.Fatalf("vite apps: %+v", got)
+	}
+	if got := byRecipe["node"]; len(got) != 1 {
+		t.Fatalf("guide's own node dev server should still be found: %+v", byRecipe)
+	}
+}
