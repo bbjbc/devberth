@@ -236,11 +236,18 @@ func (s *Server) handleState(w http.ResponseWriter, _ *http.Request) {
 		}
 		v.Ports = append(v.Ports, pv)
 	}
+	// The screen reads these lists directly; null instead of [] blanks the whole page.
 	if v.Apps == nil {
 		v.Apps = []appView{}
 	}
 	if v.Units == nil {
 		v.Units = []*supervisor.Unit{}
+	}
+	if v.Ports == nil {
+		v.Ports = []portView{} // the port table could not be read
+	}
+	if v.Roots == nil {
+		v.Roots = []string{} // first run: no folders yet
 	}
 	writeJSON(w, v)
 }

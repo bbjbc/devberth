@@ -274,9 +274,12 @@ func (e *Engine) UpGroup(name, worktree, host string) ([]*supervisor.Unit, error
 }
 
 // FreePorts lists the ports in the app's range that nothing listens on and no unit holds.
+// It is never nil: the screen gets [] rather than null when every port is taken (an app that
+// pins one port, while it runs) or the app has no range.
 func FreePorts(app *discover.App, listeners []procinfo.Listener, units []*supervisor.Unit) []int {
+	out := []int{}
 	if app.Ports[0] == 0 {
-		return nil
+		return out
 	}
 	busy := map[int]bool{}
 	for _, l := range listeners {
@@ -287,7 +290,6 @@ func FreePorts(app *discover.App, listeners []procinfo.Listener, units []*superv
 			busy[u.Port] = true
 		}
 	}
-	var out []int
 	for p := app.Ports[0]; p <= app.Ports[1]; p++ {
 		if !busy[p] {
 			out = append(out, p)

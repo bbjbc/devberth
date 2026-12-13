@@ -1,6 +1,7 @@
 package server
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -95,5 +96,25 @@ func TestShutdownBeyondLoopbackNeedsToken(t *testing.T) {
 	s.Handler().ServeHTTP(w, shutdownRequest("", s.Token()))
 	if w.Code != http.StatusOK {
 		t.Fatalf("with token: status %d, body %s", w.Code, w.Body)
+	}
+}
+
+// The screen reads these lists without null checks; a null in any of them blanked the page.
+// On a first run there are no folders, apps or servers yet.
+func TestStateListsAreNeverNull(t *testing.T) {
+	s := newTestServer(t, "")
+	w := httptest.NewRecorder()
+	s.Handler().ServeHTTP(w, httptest.NewRequest(http.MethodGet, "http://127.0.0.1:5190/api/state", nil))
+	if w.Code != http.StatusOK {
+		t.Fatalf("status %d", w.Code)
+	}
+	var v map[string]any
+	if err := json.Unmarshal(w.Body.Bytes(), &v); err != nil {
+		t.Fatal(err)
+	}
+	for _, k := range []string{"apps", "units", "ports", "roots"} {
+		if _, ok := v[k].([]any); !ok {
+			t.Errorf("%s is %v, want a list", k, v[k])
+		}
 	}
 }
