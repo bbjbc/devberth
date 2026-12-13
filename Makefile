@@ -12,6 +12,7 @@ test:
 	go test ./...
 	pnpm --dir web typecheck
 	pnpm --dir web lint
+	pnpm --dir web test
 
 # Screen with hot reload on :5189, talking to `devberth serve --fg --no-open` on :5190.
 dev:

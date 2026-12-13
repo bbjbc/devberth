@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import path from "node:path";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
@@ -13,4 +14,6 @@ export default defineConfig({
     proxy: { "/api": { target: "http://127.0.0.1:5190", changeOrigin: true } },
   },
   build: { outDir: "dist", emptyOutDir: true, chunkSizeWarningLimit: 600 },
+  // Screen tests render components in jsdom with data shaped like /api/state.
+  test: { environment: "jsdom", include: ["src/**/*.test.tsx"] },
 });
