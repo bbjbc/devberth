@@ -1,10 +1,15 @@
 // Package jsonc turns JSON with comments and trailing commas into plain JSON.
 package jsonc
 
-import "encoding/json"
+import (
+	"bytes"
+	"encoding/json"
+)
 
-// Strip removes // and /* */ comments and trailing commas outside of strings.
+// Strip removes a UTF-8 byte order mark, // and /* */ comments and trailing commas outside of strings.
+// Windows PowerShell 5.1 and some editors start UTF-8 files with a BOM, which encoding/json rejects.
 func Strip(src []byte) []byte {
+	src = bytes.TrimPrefix(src, []byte("\xef\xbb\xbf"))
 	out := make([]byte, 0, len(src))
 	inStr, esc := false, false
 	for i := 0; i < len(src); i++ {

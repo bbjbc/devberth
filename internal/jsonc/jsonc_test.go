@@ -21,3 +21,12 @@ func TestUnmarshal(t *testing.T) {
 		t.Fatalf("got %+v", v)
 	}
 }
+
+func TestUnmarshalAcceptsBOM(t *testing.T) {
+	// Windows PowerShell 5.1 (Set-Content -Encoding utf8) and some editors write this mark.
+	src := append([]byte("\xef\xbb\xbf"), []byte(`{"a": "x"}`)...)
+	var v struct{ A string }
+	if err := Unmarshal(src, &v); err != nil || v.A != "x" {
+		t.Fatalf("got %+v, %v", v, err)
+	}
+}
